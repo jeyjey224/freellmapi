@@ -25,6 +25,7 @@ export function photoRoutes(ctx: Ctx): Router {
     if (!req.file) throw new HttpError(400, 'no_file', 'Attach an image in the "file" field.');
     const f = parse(Fields, req.body);
     const u = req.user!;
+    if (f.kind === 'progress' && !hasConsent(ctx, u.id, 'progress_retention')) throw new HttpError(403, 'consent_required', 'Consent is required before progress photos are kept over time.', { missing: ['progress_retention'] });
     const wait = ctx.limiters.account.take(`up:${u.id}`);
     if (wait) throw new HttpError(429, 'rate_limited', 'You are uploading too quickly. Wait a moment.');
     const hard = await hardenImage(req.file.buffer);

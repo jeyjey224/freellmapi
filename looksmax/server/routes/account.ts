@@ -9,7 +9,7 @@ import { verifyPassword } from '../lib/crypto.js';
 import { asyncH, HttpError, parse } from '../lib/http.js';
 import type { PhotoRow } from '../photos/service.js';
 
-const USER_TABLES = ['consents', 'photos', 'analyses', 'roadmap_items', 'roadmap_status_history', 'grooming_plans', 'hair_previews', 'lifestyle_assessments', 'wardrobe_items', 'body_profiles', 'style_profiles', 'outfits', 'tryon_jobs', 'collections', 'collection_items', 'progress_entries', 'progress_metrics', 'ai_usage', 'audit_log'];
+const USER_TABLES = ['consents', 'photos', 'analyses', 'roadmap_items', 'roadmap_meta', 'roadmap_status_history', 'grooming_plans', 'hair_previews', 'lifestyle_assessments', 'wardrobe_items', 'body_profiles', 'style_profiles', 'outfits', 'tryon_jobs', 'collections', 'collection_items', 'progress_entries', 'progress_metrics', 'ai_usage', 'audit_log'];
 const OMIT = new Set(['blob_ref', 'thumb_ref', 'content_hash']);
 
 export function accountRoutes(ctx: Ctx): Router {
