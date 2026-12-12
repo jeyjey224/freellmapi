@@ -1,3 +1,4 @@
 import type { en } from '../en';
 import { core } from './core';
-export const de: Record<keyof typeof en, string> = { ...core };
+import { face } from './face';
+export const de: Record<keyof typeof en, string> = { ...core, ...face };

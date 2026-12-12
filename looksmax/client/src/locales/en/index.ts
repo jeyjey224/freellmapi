@@ -1,2 +1,3 @@
 import { core } from './core';
-export const en = { ...core } as const;
+import { face } from './face';
+export const en = { ...core, ...face } as const;
