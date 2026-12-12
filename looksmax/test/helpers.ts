@@ -53,7 +53,7 @@ export class Api {
     const headers: Record<string, string> = { ...(extra.headers ?? {}) };
     if (this.cookie) headers.cookie = this.cookie;
     if (this.csrf) headers['x-csrf-token'] = this.csrf;
-    let payload: BodyInit | undefined;
+    let payload: string | FormData | undefined;
     if (extra.form) payload = extra.form;
     else if (body !== undefined) { headers['content-type'] = 'application/json'; payload = JSON.stringify(body); }
     const res = await fetch(this.base + path, { method, headers, body: payload });

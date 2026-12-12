@@ -141,7 +141,7 @@ export function assessPair(a: Comparability, b: Comparability): PairAssessment {
   let score = 100;
   if (a.yaw != null && b.yaw != null) {
     const d = Math.abs(a.yaw - b.yaw);
-    if (d > 8) { score -= Math.min(35, d * 2); reasons.push(`Head turn differs by about ${Math.round(d)}°.`); }
+    if (d > 8) { score -= Math.min(45, d * 2.4); reasons.push(`Head turn differs by about ${Math.round(d)}°.`); }
   }
   if (a.pitch != null && b.pitch != null) {
     const d = Math.abs(a.pitch - b.pitch);
@@ -157,5 +157,5 @@ export function assessPair(a: Comparability, b: Comparability): PairAssessment {
   if (a.expression && b.expression && a.expression !== b.expression) { score -= 12; reasons.push('Expression differs.'); }
   if (a.filterSuspected || b.filterSuspected) { score -= 40; reasons.push('One photo looks filtered.'); }
   score = Math.max(0, Math.round(score));
-  return { comparable: score >= 65, score, reasons };
+  return { comparable: score >= 70, score, reasons };
 }

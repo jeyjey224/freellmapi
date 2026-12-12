@@ -24,6 +24,12 @@ CREATE TABLE roadmap_items (
 );
 CREATE INDEX idx_roadmap_user ON roadmap_items(user_id, generation);
 
+CREATE TABLE roadmap_meta (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  summary TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 CREATE TABLE roadmap_status_history (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id TEXT NOT NULL REFERENCES roadmap_items(id) ON DELETE CASCADE,
