@@ -44,7 +44,7 @@ export function progressRoutes(ctx: Ctx): Router {
     for (const m of metricRows) (series[m.kind] ??= []).push({ at: m.at, value: m.value });
     const analyses = (ctx.db.prepare('SELECT id, version, result_json, created_at FROM analyses WHERE user_id=? ORDER BY version ASC').all(u.id) as { id: string; version: number; result_json: string; created_at: string }[]).map((a) => {
       const s = j<StoredAnalysis | null>(a.result_json, null);
-      return { id: a.id, version: a.version, at: a.created_at, overall: u.supportive ? null : (s?.overall ?? null), comparison: s?.comparison ?? null };
+      return { id: a.id, version: a.version, at: a.created_at, overall: u.supportive ? null : (s?.overallScore ?? null), comparison: s?.comparison ?? null };
     });
     const hist = ctx.db.prepare("SELECT at FROM roadmap_status_history WHERE user_id=? AND status='done' ORDER BY at ASC").all(u.id) as { at: string }[];
     const items = ctx.db.prepare("SELECT status FROM roadmap_items WHERE user_id=? AND generation=(SELECT MAX(generation) FROM roadmap_items WHERE user_id=?)").all(u.id, u.id) as { status: string }[];
