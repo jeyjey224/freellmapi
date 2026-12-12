@@ -72,7 +72,7 @@ function EditDialog({ item, onClose, onSaved }: { item: WardrobeItemView | null;
   const save = async () => {
     setBusy(true); setErr(null);
     try {
-      await patch(`/api/wardrobe/items/${d.id}`, { name: d.name, category: d.category, subtype: a.subtype, colors: a.colors.map((c) => ({ hex: c.hex, name: c.name, share: c.share })), pattern: a.pattern, fit: a.fit, fabric: a.fabric, formality: a.formality, season: a.season, styleTags: a.styleTags });
+      await patch(`/api/wardrobe/items/${d.id}`, { name: d.name, category: d.category, subtype: a.subtype, colors: a.colors.map((c) => ({ hex: c.hex, name: c.name?.startsWith('#') ? undefined : c.name, share: c.share })), pattern: a.pattern, fit: a.fit, fabric: a.fabric, formality: a.formality, season: a.season, styleTags: a.styleTags });
       toast(t('settings.saved')); onSaved(); onClose();
     } catch (e) { setErr(e as Error); } finally { setBusy(false); }
   };

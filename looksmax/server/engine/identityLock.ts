@@ -29,7 +29,8 @@ export interface SimilarityReport {
   reasons: string[];
 }
 
-export const THRESHOLDS = { headSsim: 0.93, headHist: 0.12, headPhash: 10, backgroundSsim: 0.7, rawHeadSsimWarn: 0.8 };
+export { THRESHOLDS } from '../../shared/lock.js';
+import { THRESHOLDS } from '../../shared/lock.js';
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 const grow = (b: NormBox, mx: number, my: number): NormBox => {
