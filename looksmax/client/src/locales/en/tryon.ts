@@ -1,0 +1,15 @@
+export const tryon = {
+  'cmp.before': 'Before', 'cmp.after': 'After', 'cmp.slider': 'Drag to compare before and after',
+  'try.title1': 'Try it on,', 'try.title2': 'and trust the result', 'try.lead': 'Every preview is checked against your own photo before you see it. If your face, body or background drifted, the result is retried, flagged or withheld.',
+  'try.step1': 'Choose your photo', 'try.step2': 'Choose garments', 'try.oneSlot': 'One per slot', 'try.usePhoto': 'Use this photo', 'try.newPhoto': 'Add a full-body photo', 'try.yourPhoto': 'Your photo',
+  'try.needPhoto': 'A full-body photo comes first', 'try.needPhotoBody': 'Stand straight in even light, whole body in frame, so garments can be placed accurately.',
+  'try.run': 'Create preview ({n} pieces)', 'try.working': 'Creating and verifying', 'try.disclaimer': 'Previews show how garments might look; fit and fabric drape are approximations. The model is never allowed to change your face or body.',
+  'try.gallery': 'Gallery', 'try.open': 'Open this try-on', 'try.favourite': 'Favourite', 'try.firstTime': 'Pick a photo and a few garments to create your first verified preview.',
+  'lock.title': 'Identity lock', 'lock.verified': 'Verified', 'lock.warning': 'Shown with a warning', 'lock.withheld': 'Withheld',
+  'lock.verifiedBody': 'Your face, body and background match the original. Verified in {n} attempt(s).',
+  'lock.identity': 'Same face, hair and skin tone', 'lock.body': 'Body shape unchanged', 'lock.garment': 'Garments match your pieces', 'lock.background': 'Background preserved',
+  'lock.metrics': 'Measured similarity', 'lock.headSsim': 'Face structure', 'lock.headHist': 'Skin tone drift', 'lock.headPhash': 'Face hash distance', 'lock.bgSsim': 'Background', 'lock.rawDrift': 'Before restoring protected regions the raw model output matched the face at {v}.',
+  'lock.attempts': '{n} attempts', 'lock.attemptPassed': 'Passed all checks.', 'lock.attemptFailed': 'Did not pass verification.',
+  'lock.how': 'The face, hair and background are pasted back from your original; a second model then inspects the result. Gauges show the measured value against the pass line.',
+  'lock.toast.verified': 'Preview verified.', 'lock.toast.warning': 'Preview ready, with a warning.', 'lock.toast.withheld': 'The preview was withheld: it did not pass the identity check.',
+} as const;

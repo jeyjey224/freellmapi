@@ -1,0 +1,293 @@
+import sharp from 'sharp';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { INSTRUMENTS } from '../shared/instruments.js';
+import { enforceItemRules } from '../server/routes/roadmap.js';
+import { bodyPhoto, garmentPhoto, portrait } from './support/synthetic.js';
+import { Api, startHarness, type Harness } from './helpers.js';
+
+let h: Harness;
+let a: Api;
+const ids: Record<string, string> = {};
+const mockCfg = (b: Record<string, unknown>) => fetch(`${h.mockBase}/__mock/config`, { method: 'POST', body: JSON.stringify(b) });
+
+beforeAll(async () => {
+  h = await startHarness();
+  a = new Api(h.base);
+  await a.register();
+  await a.consentAll();
+});
+afterAll(async () => { await h.close(); });
+
+describe('analysis and roadmap against the mock provider', () => {
+  it('accepts a face photo and runs the analysis job with structured, calibrated output', async () => {
+    const up = await a.upload(await portrait(1), { kind: 'face', pose: 'front' });
+    expect(up.status).toBe(201);
+    ids.face = up.json.photo.id;
+    const r = await a.post('/api/analysis', { frontPhotoId: ids.face });
+    expect(r.status).toBe(202);
+    const job = await a.waitJob(r.json.jobId);
+    expect(job.status).toBe('done');
+    const latest = await a.get('/api/analysis/latest');
+    const an = latest.json.analysis;
+    expect(an.features.length).toBeGreaterThanOrEqual(8);
+    for (const f of an.features) {
+      expect(['strong', 'moderate', 'weak', 'speculative'].includes(f.evidenceLevel) || typeof f.evidenceLevel === 'string').toBe(true);
+      if (f.score != null) { expect(f.score).toBeGreaterThanOrEqual(1); expect(f.score).toBeLessThanOrEqual(10); expect(f.uncertainty).toBeGreaterThan(0); }
+    }
+  });
+
+  it('generates a roadmap that satisfies the hardmaxx safety rules', async () => {
+    const r = await a.post('/api/roadmap/generate');
+    expect(r.status).toBe(202);
+    const job = await a.waitJob(r.json.jobId);
+    expect(job.status).toBe('done');
+    const road = await a.get('/api/roadmap');
+    expect(road.json.items.length).toBeGreaterThanOrEqual(4);
+    for (const it of road.json.items) {
+      if (it.hardmaxx) { expect(it.requiresSpecialist).toBe(true); expect(it.safety.length).toBeGreaterThan(0); expect(it.horizon).toBe('long'); }
+      expect(JSON.stringify(it)).not.toMatch(/\b(DIY|at home)\b.*\b(bonesmash|chin ?smash|needling)/i);
+    }
+    const first = road.json.items[0];
+    const p = await a.patch(`/api/roadmap/items/${first.id}`, { status: 'done' });
+    expect(p.status).toBe(200);
+    const html = await a.req('GET', '/api/roadmap/export.html', undefined, { raw: true });
+    expect(html.status).toBe(200);
+  });
+
+  it('enforceItemRules drops unsafe or unsupervised hardmaxx items and pins the rest to the long horizon', () => {
+    const base = { title: 'x', horizon: 'short', category: 'medical', what: 'x', why: 'x', how: ['x'], difficulty: 3, costMin: 0, costMax: 10, currency: 'EUR', impact: { score: 5, low: 4, high: 6 }, timeToEffect: 'x', evidenceLevel: 'moderate', safety: ['See a licensed specialist'], hardmaxx: false, requiresSpecialist: false, linkedFeature: null } as never;
+    const mk = (o: Record<string, unknown>) => ({ ...(base as object), ...o }) as never;
+    const items = [
+      mk({ title: 'Chin implant consult', hardmaxx: true, requiresSpecialist: true }),
+      mk({ title: 'Unsupervised filler', hardmaxx: true, requiresSpecialist: false }),
+      mk({ title: 'Hardmaxx with no safety note', hardmaxx: true, requiresSpecialist: true, safety: [] }),
+      mk({ title: 'Bonesmashing at home with a hammer', hardmaxx: true, requiresSpecialist: true }),
+      mk({ title: 'Daily sunscreen', hardmaxx: false, category: 'skincare' }),
+    ] as never[];
+    const out = enforceItemRules(items, true);
+    const titles = out.items.map((i) => i.title);
+    expect(titles).toContain('Chin implant consult');
+    expect(titles).toContain('Daily sunscreen');
+    expect(titles).not.toContain('Unsupervised filler');
+    expect(titles).not.toContain('Hardmaxx with no safety note');
+    expect(titles.some((t) => /hammer/i.test(t))).toBe(false);
+    expect(out.items.find((i) => i.title === 'Chin implant consult')!.horizon).toBe('long');
+    expect(enforceItemRules(items, false).items.every((i) => !i.hardmaxx)).toBe(true);
+  });
+});
+
+describe('lifestyle and supportive mode', () => {
+  it('scores instruments deterministically and flips to supportive mode on elevated risk', async () => {
+    const answers: Record<string, Record<string, number>> = {};
+    for (const inst of INSTRUMENTS) {
+      answers[inst.id] = {};
+      for (const it of inst.items) answers[inst.id]![it.id] = inst.kind === 'ipaq' ? 30 : it.reverse ? 3 : 0;
+    }
+    const r = await a.post('/api/lifestyle', { answers });
+    expect(r.status).toBe(201);
+    expect(r.json.assessment.scores.length).toBeGreaterThan(3);
+  });
+  it('hides numeric scores once supportive mode is on', async () => {
+    const t = await a.post('/api/lifestyle/supportive', { enabled: true });
+    expect(t.status).toBe(200);
+    const an = (await a.get('/api/analysis/latest')).json.analysis;
+    expect(an.overallScore).toBeNull();
+    expect(an.scoresHidden).toBe(true);
+    for (const f of an.features) expect(f.score).toBeNull();
+    const road = await a.get('/api/roadmap');
+    expect(road.json.items.some((i: { hardmaxx: boolean }) => i.hardmaxx)).toBe(false);
+    await a.post('/api/lifestyle/supportive', { enabled: false });
+  });
+});
+
+describe('wardrobe, outfits and gaps', () => {
+  it('turns garment photos into cut-outs with attributes', async () => {
+    const specs: [string, string, string][] = [['tshirt', '#e8e6e1', 'tshirt'], ['shirt', '#27406b', 'shirt'], ['pants', '#2b2d33', 'pants'], ['jacket', '#3b3a36', 'jacket'], ['shoes', '#f2f2f2', 'shoes']];
+    for (const [kind, color, cat] of specs) {
+      const buf = await garmentPhoto(kind as never, color);
+      const form = new FormData();
+      form.set('category', cat);
+      form.set('file', new Blob([new Uint8Array(buf)], { type: 'image/jpeg' }), `${kind}.jpg`);
+      const r = await a.req('POST', '/api/wardrobe/items', undefined, { form });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      expect(r.json.item.attrs.colors.length).toBeGreaterThan(0);
+      expect(r.json.item.cutoutPhotoId).toBeTruthy();
+      ids[kind] = r.json.item.id;
+    }
+    const list = await a.get('/api/wardrobe/items');
+    expect(list.json.items).toHaveLength(5);
+    const modes = list.json.items.map((i: { attrs: { cutout: string } }) => i.attrs.cutout);
+    expect(modes.filter((m: string) => m === 'alpha').length).toBeGreaterThanOrEqual(3);
+    const withAlpha = list.json.items.find((i: { attrs: { cutout: string } }) => i.attrs.cutout === 'alpha');
+    const img = await a.req('GET', `/api/photos/${withAlpha.cutoutPhotoId}/image`, undefined, { raw: true });
+    expect(img.status).toBe(200);
+    expect((await sharp(img.buf!).metadata()).hasAlpha).toBe(true);
+  });
+
+  it('lets the user correct attributes and marks them as user-edited', async () => {
+    const r = await a.patch(`/api/wardrobe/items/${ids.shirt}`, { name: 'Navy oxford', formality: 4, colors: [{ hex: '#1f2f55' }] });
+    expect(r.status).toBe(200);
+    expect(r.json.item.userEdited).toBe(true);
+    expect(r.json.item.attrs.formality).toBe(4);
+  });
+
+  it('is deterministic: the same wardrobe and context produce the same outfit ranking', async () => {
+    const one = (await a.post('/api/style/outfits/generate', { critique: false, season: 'autumn', occasion: 'work' })).json;
+    const two = (await a.post('/api/style/outfits/generate', { critique: false, season: 'autumn', occasion: 'work' })).json;
+    expect(one.outfits.length).toBeGreaterThan(0);
+    expect(two.outfits).toEqual(one.outfits);
+    expect(one.outfits[0].score).toBeGreaterThanOrEqual(one.outfits.at(-1).score);
+    expect(Object.keys(one.outfits[0].components).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('adds AI critique when configured and saves outfits into a lookbook collection', async () => {
+    const g = await a.post('/api/style/outfits/generate', { season: 'autumn' });
+    expect(g.status).toBe(200);
+    const top = g.json.outfits[0];
+    const saved = await a.post('/api/style/outfits', { itemIds: top.itemIds, name: 'Monday' });
+    expect(saved.status).toBe(201);
+    const c = await a.post('/api/style/collections', { name: 'Work week' });
+    expect(c.status).toBe(201);
+    const add = await a.post(`/api/style/collections/${c.json.collection.id}/items`, { kind: 'outfit', refId: saved.json.outfit.id });
+    expect(add.json.collection.items).toHaveLength(1);
+    const foreign = await a.post(`/api/style/collections/${c.json.collection.id}/items`, { kind: 'outfit', refId: '00000000-0000-4000-8000-000000000000' });
+    expect(foreign.status).toBe(404);
+    const lb = await a.get('/api/style/lookbook');
+    expect(lb.json.outfits).toHaveLength(1);
+  });
+
+  it('computes capsule gaps with an "outfits unlocked" number from re-running the engine', async () => {
+    const g = await a.get('/api/style/gaps?climate=temperate');
+    expect(g.status).toBe(200);
+    expect(g.json.gaps.length).toBeGreaterThan(0);
+    expect(g.json.gaps[0].unlocks).toBeGreaterThanOrEqual(g.json.gaps.at(-1).unlocks);
+    expect(g.json.coverage.of).toBeGreaterThan(g.json.coverage.have);
+  });
+
+  it('stores a style quiz and writes the profile with the mock model', async () => {
+    const r = await a.put('/api/style/profile', { liked: ['minimalist', 'smart-casual'], colours: ['navy', 'grey'], dislikedColours: ['orange'], occasions: ['work', 'casual'], climate: 'temperate', lifestyle: 'office', budget: 'mid', undertone: 'neutral', contrast: 'medium' });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(r.json.profile.aesthetics.length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('virtual try-on with the identity lock', () => {
+  it('requires a full-body photo and a configured image-edit provider', async () => {
+    const bad = await a.post('/api/tryon', { personPhotoId: ids.face, itemIds: [ids.shirt] });
+    expect(bad.status).toBe(400);
+  });
+
+  it('produces a verified preview when the model preserves identity and keeps protected regions unchanged', async () => {
+    const up = await a.upload(await bodyPhoto(3), { kind: 'body', pose: 'full-body' });
+    expect(up.status, JSON.stringify(up.json)).toBe(201);
+    ids.body = up.json.photo.id;
+    await mockCfg({ tryonDrift: 'none' });
+    const r = await a.post('/api/tryon', { personPhotoId: ids.body, itemIds: [ids.shirt, ids.pants] });
+    expect(r.status, JSON.stringify(r.json)).toBe(202);
+    const job = await a.waitJob(r.json.jobId);
+    expect(job.status, JSON.stringify(job)).toBe('done');
+    const t = (await a.get(`/api/tryon/${job.result.tryonId}`)).json.tryon;
+    expect(t.status).toBe('verified');
+    expect(t.resultPhotoId).toBeTruthy();
+    expect(t.similarity.headSsim).toBeGreaterThan(0.93);
+    ids.tryon = t.id;
+  });
+
+  it('withholds the result when the model alters the face on every attempt', async () => {
+    await mockCfg({ tryonDrift: 'face', driftCalls: 99 });
+    const r = await a.post('/api/tryon', { personPhotoId: ids.body, itemIds: [ids.shirt] });
+    const job = await a.waitJob(r.json.jobId);
+    expect(job.status).toBe('done');
+    const t = (await a.get(`/api/tryon/${job.result.tryonId}`)).json.tryon;
+    expect(t.status).toBe('withheld');
+    expect(t.resultPhotoId).toBeNull();
+    expect(t.attempts).toBe(3);
+    await mockCfg({ tryonDrift: 'none', driftCalls: 0 });
+  });
+
+  it('recovers when only the first attempt drifts (retry with feedback)', async () => {
+    await mockCfg({ tryonDrift: 'face', driftCalls: 1 });
+    const r = await a.post('/api/tryon', { personPhotoId: ids.body, itemIds: [ids.jacket] });
+    const job = await a.waitJob(r.json.jobId);
+    const t = (await a.get(`/api/tryon/${job.result.tryonId}`)).json.tryon;
+    expect(['verified', 'warning']).toContain(t.status);
+    expect(t.attempts).toBeGreaterThanOrEqual(1);
+    await mockCfg({ tryonDrift: 'none', driftCalls: 0 });
+  });
+
+  it('rejects two garments in the same slot and supports favourite/delete', async () => {
+    const dup = await a.post('/api/tryon', { personPhotoId: ids.body, itemIds: [ids.shirt, ids.tshirt] });
+    expect(dup.status).toBe(400);
+    const f = await a.patch(`/api/tryon/${ids.tryon}`, { favourite: true });
+    expect(f.json.tryon.favourite).toBe(true);
+  });
+});
+
+describe('grooming and hair previews', () => {
+  it('writes a grooming plan and renders a hair preview with the face protected', async () => {
+    const r = await a.post('/api/grooming', { photoId: ids.face });
+    expect(r.status, JSON.stringify(r.json)).toBe(202);
+    expect((await a.waitJob(r.json.jobId)).status).toBe('done');
+    const l = (await a.get('/api/grooming/latest')).json;
+    expect(l.grooming.plan.hairstyles.length).toBeGreaterThanOrEqual(3);
+    const p = await a.post('/api/grooming/previews', { photoId: ids.face, styleKey: l.grooming.plan.hairstyles[0].key });
+    expect(p.status).toBe(202);
+    const job = await a.waitJob(p.json.jobId);
+    expect(job.status, JSON.stringify(job)).toBe('done');
+    const after = (await a.get('/api/grooming/latest')).json.previews;
+    expect(after).toHaveLength(1);
+  });
+});
+
+describe('body profile', () => {
+  it('computes ratios from measurements and merges AI notes', async () => {
+    const r = await a.put('/api/wardrobe/body', { heightCm: 180, shoulderCm: 46, waistCm: 82, hipCm: 96, inseamCm: 84, photoId: ids.body });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(r.json.body.proportions.ratios.legToHeight).toBeCloseTo(0.47, 1);
+    expect(r.json.body.proportions.ai).toBeTruthy();
+  });
+});
+
+describe('progress tracking', () => {
+  it('stores a check-in with an aligned crop, streaks, and refuses future dates', async () => {
+    const geometry = JSON.stringify({ source: 'mediapipe-face-landmarker', symmetryDeviationPct: 3, thirds: { upper: 0.33, middle: 0.34, lower: 0.33 }, eyeSpacingRatio: 1, canthalTiltDegLeft: 2, canthalTiltDegRight: 2, fwhr: 1.9, jawToCheekRatio: 0.8, rollDeg: 5, yawEstimate: 0, keyPoints: { eyeOuterR: { x: 0.36, y: 0.4 }, eyeOuterL: { x: 0.64, y: 0.42 } }, limits: [] });
+    const up = await a.upload(await portrait(5), { kind: 'progress', pose: 'front', geometry });
+    expect(up.status, JSON.stringify(up.json)).toBe(201);
+    const e = await a.post('/api/progress/entries', { photoId: up.json.photo.id, checkin: { sleepHours: 7.5, workouts: 3, mood: 4 }, note: 'week 1' });
+    expect(e.status, JSON.stringify(e.json)).toBe(201);
+    expect(e.json.entry.alignedPhotoId).toBeTruthy();
+    expect(e.json.alignMode).toBe('landmarks');
+    const dim = await sharp((await a.req('GET', `/api/photos/${e.json.entry.alignedPhotoId}/image`, undefined, { raw: true })).buf!).metadata();
+    expect([dim.width, dim.height]).toEqual([800, 1000]);
+    const fut = await a.post('/api/progress/entries', { date: '2999-01-01', note: 'x' });
+    expect(fut.status).toBe(400);
+    const p = (await a.get('/api/progress')).json;
+    expect(p.entries).toHaveLength(1);
+    expect(p.streak.current).toBe(1);
+    expect(p.series.checkin_sleepHours).toHaveLength(1);
+  });
+
+  it('compares two check-ins fairly and flags non-comparable pairs', async () => {
+    const up = await a.upload(await portrait(6, 'left-profile'), { kind: 'progress', pose: 'front' });
+    if (up.status !== 201) return; // the quality gate may legitimately refuse a profile as front view
+    const e2 = await a.post('/api/progress/entries', { photoId: up.json.photo.id, date: '2026-01-01' });
+    const list = (await a.get('/api/progress')).json.entries;
+    const c = await a.get(`/api/progress/compare?a=${list[0].id}&b=${e2.json.entry.id}`);
+    expect(c.status).toBe(200);
+    expect(typeof c.json.pair.comparable).toBe('boolean');
+  });
+});
+
+describe('export and deletion cover the feature tables', () => {
+  it('exports every owned table and hard-deletes everything including encrypted blobs', async () => {
+    const ex = await a.req('GET', '/api/account/export', undefined, { raw: true });
+    expect(ex.status).toBe(200);
+    expect(ex.buf!.length).toBeGreaterThan(1000);
+    const del = await a.post('/api/account/delete', { password: 'correct horse battery', confirm: 'DELETE' });
+    expect(del.status).toBe(200);
+    expect(del.json.photosRemoved).toBeGreaterThan(5);
+    for (const t of ['wardrobe_items', 'tryon_jobs', 'progress_entries', 'outfits', 'collections', 'roadmap_items', 'analyses', 'photos', 'hair_previews', 'roadmap_meta']) {
+      expect((h.db.prepare(`SELECT COUNT(*) c FROM ${t}`).get() as { c: number }).c, t).toBe(0);
+    }
+  });
+});

@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-server
+data
+.env
+*.log
+client/public/mediapipe
+test-results
+playwright-report
+.tmp
