@@ -192,6 +192,12 @@ describe('authorisation and encryption at rest', () => {
     delete process.env.MASTER_KEY;
     process.env.NODE_ENV = 'production';
     expect(() => loadConfig()).toThrow(/MASTER_KEY/);
+    process.env.MASTER_KEY = 'too-short';
+    expect(() => loadConfig()).toThrow(/too short/);
+    process.env.MASTER_KEY = 'a'.repeat(64);
+    expect(() => loadConfig()).not.toThrow();
+    process.env.MASTER_KEY = 'a long passphrase that is plenty';
+    expect(() => loadConfig()).not.toThrow();
     process.env = old;
   });
 });

@@ -72,6 +72,10 @@ test('face analysis: three photos in, scores with uncertainty out', async () => 
   await expect(page.getByTestId('analysis-results')).toBeVisible({ timeout: 90_000 });
   await expect(page.getByTestId('overall-score')).toContainText(/\d/);
   await expect(page.getByTestId('overall-score')).toContainText('±');
+  // landmarks were measured in the browser (MediaPipe, self-hosted) and stored with the photo
+  await expect(page.getByTestId('geometry-panel')).toBeVisible();
+  const faces = (await (await page.request.get('/api/photos?kind=face')).json()) as { photos: Array<{ pose: string; geometry: { source: string } | null }> };
+  expect(faces.photos.find((p) => p.pose === 'front')?.geometry?.source).toBe('mediapipe-face-landmarker');
   await expect(page.getByTestId('mock-banner')).toBeVisible();
 });
 
