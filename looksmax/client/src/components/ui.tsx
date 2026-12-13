@@ -91,7 +91,8 @@ export function Empty({ title, body, action }: { title: string; body?: string; a
 }
 
 /** Authenticated image from the encrypted blob store. */
-export function Photo({ id, variant = 'full', alt, className, contain }: { id: string | null | undefined; variant?: 'full' | 'thumb'; alt: string; className?: string; contain?: boolean }) {
+/** `top` anchors the crop to the top edge: tall full-body photos keep the head in frame. */
+export function Photo({ id, variant = 'full', alt, className, contain, top }: { id: string | null | undefined; variant?: 'full' | 'thumb'; alt: string; className?: string; contain?: boolean; top?: boolean }) {
   const [ok, setOk] = useState(false);
   const [bad, setBad] = useState(false);
   if (!id) return <div className={cx('shimmer', className)} aria-hidden />;
@@ -100,17 +101,17 @@ export function Photo({ id, variant = 'full', alt, className, contain }: { id: s
       {!ok && !bad && <div className={cx('shimmer absolute inset-0', className)} aria-hidden />}
       <img
         src={photoUrl(id, variant)} alt={alt} loading="lazy" decoding="async" onLoad={() => setOk(true)} onError={() => setBad(true)}
-        className={cx(className, contain ? 'object-contain' : 'object-cover', 'transition-opacity duration-700', ok ? 'opacity-100' : 'opacity-0')}
+        className={cx(className, contain ? 'object-contain' : 'object-cover', top && 'object-top', 'transition-opacity duration-700', ok ? 'opacity-100' : 'opacity-0')}
       />
     </>
   );
 }
 
-export function Frame({ id, alt, ratio = '4/5', caption, className, variant = 'full', stage, contain }: { id?: string | null; alt: string; ratio?: string; caption?: ReactNode; className?: string; variant?: 'full' | 'thumb'; stage?: boolean; contain?: boolean }) {
+export function Frame({ id, alt, ratio = '4/5', caption, className, variant = 'full', stage, contain, top }: { id?: string | null; alt: string; ratio?: string; caption?: ReactNode; className?: string; variant?: 'full' | 'thumb'; stage?: boolean; contain?: boolean; top?: boolean }) {
   return (
     <figure className={cx('m-0', className)}>
       <div className={cx('frame', stage && 'stage')} style={{ aspectRatio: ratio }}>
-        <Photo id={id} alt={alt} variant={variant} contain={contain} className="h-full w-full" />
+        <Photo id={id} alt={alt} variant={variant} contain={contain} top={top} className="h-full w-full" />
       </div>
       {caption && <figcaption className="micro mt-2">{caption}</figcaption>}
     </figure>

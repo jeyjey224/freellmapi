@@ -53,6 +53,7 @@ export default function Lifestyle() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Error | null>(null);
   const [aiNote, setAiNote] = useState<string | null>(null);
+  const [notes, setNotes] = useState('');
   const done = INSTRUMENTS.filter((i) => answers[i.id] && scoreInstrument(i, answers[i.id]!) !== null);
   const a = r.data?.assessment;
 
@@ -60,8 +61,8 @@ export default function Lifestyle() {
     setBusy(true); setErr(null);
     try {
       const payload: Answers = Object.fromEntries(done.map((i) => [i.id, answers[i.id]!]));
-      const res = await post<{ aiNote: string | null; supportive: boolean }>('/api/lifestyle', { answers: payload });
-      setAiNote(res.aiNote); await r.reload(); await refresh();
+      const res = await post<{ aiNote: string | null; supportive: boolean }>('/api/lifestyle', { answers: payload, ...(notes.trim() ? { notes: notes.trim() } : {}) });
+      setAiNote(res.aiNote); setNotes(''); await r.reload(); await refresh();
       toast(t('life.done'));
     } catch (e) { setErr(e as Error); } finally { setBusy(false); }
   };
@@ -72,7 +73,7 @@ export default function Lifestyle() {
       <ErrorNote error={r.error} onRetry={() => void r.reload()} />
       {(a?.elevated || r.data?.supportive) && <div className="mb-8"><Notice kind="warn">{t('life.supportiveNote')}</Notice><CrisisResources /></div>}
       {a && (
-        <Section title={t('life.results')} aside={new Date(a.createdAt).toLocaleDateString(locale)}>
+        <Section title={t('life.results')} aside={new Date(a.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}>
           <ul className="stagger m-0 grid list-none gap-4 p-0 md:grid-cols-2" data-testid="life-scores">
             {a.scores.map((s) => (
               <li key={s.id} className="plate-flat p-5"><div className="mb-3 flex items-baseline justify-between gap-3"><span className="text-[15px]">{pick(INSTRUMENTS.find((i) => i.id === s.id)!.name, locale)}</span><span className="num text-[1.7rem]">{s.percent}<span className="text-[0.9rem] text-mute">%</span></span></div><Meter value={s.percent} max={100} label={s.id} /><p className={cx('mt-3 text-[13.5px]', s.flag ? 'text-champagne' : 'text-silver')}>{pick(s.label, locale)}</p></li>
@@ -95,6 +96,11 @@ export default function Lifestyle() {
           <div className="grid gap-3">
             {INSTRUMENTS.map((inst) => <InstrumentForm key={inst.id} inst={inst} a={answers[inst.id] ?? {}} onChange={(k, v) => setAnswers((s) => ({ ...s, [inst.id]: { ...(s[inst.id] ?? {}), [k]: v } }))} />)}
           </div>
+          <label className="mt-6 block max-w-[40rem]">
+            <span className="mb-1 block text-[13.5px] text-silver">{t('life.notes')}</span>
+            <textarea className="field min-h-[5rem]" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} data-testid="life-notes" />
+            <span className="mt-1 block text-[12.5px] text-mute">{t('life.notesHint')}</span>
+          </label>
           <ErrorNote error={err} />
           <div className="mt-6 flex items-center gap-4"><button className="btn btn-primary" disabled={busy || done.length === 0} onClick={() => void submit()} data-testid="score-lifestyle">{busy ? <Spinner /> : t('life.score', { n: done.length })}</button><span className="text-[13px] text-mute">{t('life.partial')}</span></div>
         </NeedConsent>

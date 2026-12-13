@@ -125,6 +125,10 @@ describe('consent gate and uploads', () => {
     expect(img.res.headers.get('cache-control')).toContain('no-store');
     // text disguised as .jpg
     expect((await a.upload(Buffer.from('<?php echo 1; ?>'), { kind: 'face', pose: 'front' }, 'evil.jpg', 'image/jpeg')).status).toBe(415);
+    // formats the product never decodes are refused before any decoder runs: SVG (scriptable) and GIF
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900" fill="#777"/></svg>');
+    expect((await a.upload(svg, { kind: 'face', pose: 'front' }, 'x.jpg', 'image/jpeg')).status).toBe(415);
+    expect((await a.upload(await sharp(base).gif().toBuffer(), { kind: 'face', pose: 'front' }, 'x.jpg', 'image/jpeg')).status).toBe(415);
     // pixel bomb: 7000x7000 png of one colour compresses tiny but exceeds the pixel limit
     const bomb = await sharp({ create: { width: 7000, height: 7000, channels: 3, background: '#777' } }).png({ compressionLevel: 9 }).toBuffer();
     expect(bomb.length).toBeLessThan(12 * 1024 * 1024);

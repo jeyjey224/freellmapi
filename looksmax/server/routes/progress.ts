@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { audit } from '../audit.js';
+import { screenText } from '../lib/wellbeing.js';
 import { authenticate, requireAuth } from '../auth/sessions.js';
 import type { Ctx } from '../context.js';
 import { now } from '../db.js';
@@ -87,7 +88,9 @@ export function progressRoutes(ctx: Ctx): Router {
       for (const [k, v] of Object.entries(b.checkin ?? {})) if (typeof v === 'number') ins.run(u.id, `checkin_${k}`, v, `${date}T12:00:00.000Z`, 'checkin');
     })();
     audit(ctx.db, u.id, 'progress_entry', { id, aligned: Boolean(alignedId) }, req.ip);
-    res.status(201).json({ entry: view(u.id, ctx.db.prepare('SELECT * FROM progress_entries WHERE id=?').get(id) as EntryRow), alignMode });
+    // A note that shows distress switches the account to supportive mode and answers with crisis resources (SPEC 9.3).
+    const distress = screenText(ctx, u, b.note, req.ip);
+    res.status(201).json({ entry: view(u.id, ctx.db.prepare('SELECT * FROM progress_entries WHERE id=?').get(id) as EntryRow), alignMode, distress: distress.distress, resources: distress.resources });
   }));
 
   r.delete('/entries/:id', (req, res) => {

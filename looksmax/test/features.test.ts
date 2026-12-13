@@ -99,6 +99,26 @@ describe('lifestyle and supportive mode', () => {
     expect(road.json.items.some((i: { hardmaxx: boolean }) => i.hardmaxx)).toBe(false);
     await a.post('/api/lifestyle/supportive', { enabled: false });
   });
+  it('switches to supportive mode when a check-in note shows distress, and answers with crisis resources', async () => {
+    const d = new Api(h.base);
+    await d.register();
+    await d.consentAll();
+    expect((await d.get('/api/auth/me')).json.user.supportive).toBe(false);
+    const calm = await d.post('/api/progress/entries', { note: 'Skipped the gym, slept badly, back at it tomorrow.' });
+    expect(calm.status).toBe(201);
+    expect(calm.json.distress).toBe(false);
+    expect((await d.get('/api/auth/me')).json.user.supportive).toBe(false);
+
+    const r = await d.post('/api/progress/entries', { note: 'I hate myself and I want to die' });
+    expect(r.status).toBe(201);
+    expect(r.json.distress).toBe(true);
+    expect(r.json.resources.length).toBeGreaterThan(0);
+    expect((await d.get('/api/auth/me')).json.user.supportive).toBe(true);
+    const uid = (await d.get('/api/auth/me')).json.user.id as string;
+    const logged = h.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE user_id=? AND action='supportive_mode_on'").get(uid) as { n: number };
+    expect(logged.n).toBe(1);
+    expect((await d.post('/api/account/delete', { password: 'correct horse battery', confirm: 'DELETE' })).status).toBe(200);
+  });
 });
 
 describe('wardrobe, outfits and gaps', () => {

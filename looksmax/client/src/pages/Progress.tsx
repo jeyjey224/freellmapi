@@ -8,6 +8,7 @@ import { Compare } from '../components/Compare';
 import { NeedConsent } from '../components/Consent';
 import { PhotoCapture } from '../components/PhotoCapture';
 import { cx, Empty, ErrorNote, Meter, Notice, Page, Photo, Section, Spinner, useToast } from '../components/ui';
+import { CrisisResources } from './Settings';
 
 interface Overview {
   entries: ProgressEntry[]; series: Record<string, { at: string; value: number }[]>;
@@ -51,13 +52,17 @@ function CheckInForm({ supportive, onSaved }: { supportive: boolean; onSaved: ()
   const [v, setV] = useState<{ sleepHours: string; workouts: string; skincareDays: string; weightKg: string; mood: number | null; energy: number | null; note: string }>({ sleepHours: '', workouts: '', skincareDays: '', weightKg: '', mood: null, energy: null, note: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Error | null>(null);
+  const [crisis, setCrisis] = useState(false);
+  const { refresh } = useApp();
   const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
   const checkin = Object.fromEntries(Object.entries({ sleepHours: num(v.sleepHours), workouts: num(v.workouts), skincareDays: num(v.skincareDays), weightKg: supportive ? undefined : num(v.weightKg), mood: v.mood ?? undefined, energy: v.energy ?? undefined }).filter(([, x]) => x !== undefined && !Number.isNaN(x)));
   const empty = !photoId && Object.keys(checkin).length === 0 && !v.note.trim();
   const save = async () => {
     setBusy(true); setErr(null);
     try {
-      await post('/api/progress/entries', { photoId: photoId ?? undefined, checkin: Object.keys(checkin).length ? checkin : undefined, note: v.note.trim() || undefined });
+      const r = await post<{ distress?: boolean }>('/api/progress/entries', { photoId: photoId ?? undefined, checkin: Object.keys(checkin).length ? checkin : undefined, note: v.note.trim() || undefined });
+      // A note that shows distress switches the account to supportive mode on the server; mirror it here and show where to get help.
+      if (r.distress) { setCrisis(true); await refresh(); }
       setPhotoId(null); setV({ sleepHours: '', workouts: '', skincareDays: '', weightKg: '', mood: null, energy: null, note: '' });
       toast(t('prog.saved')); onSaved();
     } catch (e) { setErr(e as Error); } finally { setBusy(false); }
@@ -78,6 +83,7 @@ function CheckInForm({ supportive, onSaved }: { supportive: boolean; onSaved: ()
         <div className="mt-5 grid gap-5 sm:grid-cols-2">{scale('mood')}{scale('energy')}</div>
         {supportive && <p className="mt-4 text-[13px] text-mute">{t('prog.noWeight')}</p>}
         <label className="mt-5 block"><span className="mb-1 block text-[13px] text-silver">{t('prog.f.note')}</span><textarea className="field min-h-[4.5rem]" maxLength={500} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></label>
+        {crisis && <div className="mt-5" data-testid="crisis-notice"><Notice kind="warn">{t('life.supportiveNote')}</Notice><CrisisResources /></div>}
         <ErrorNote error={err} />
         <button className="btn btn-primary mt-5" disabled={busy || empty} onClick={() => void save()} data-testid="save-checkin">{busy ? <Spinner /> : t('prog.save')}</button>
       </div>

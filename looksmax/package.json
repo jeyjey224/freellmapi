@@ -4,7 +4,9 @@
   "private": true,
   "description": "Chiaro - a private stylist and honest appearance coach with real AI integration.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:server": "tsx watch server/index.ts",
@@ -26,7 +28,7 @@
     "fflate": "^0.8.2",
     "helmet": "^8.1.0",
     "multer": "^2.0.2",
-    "sharp": "^0.34.0",
+    "sharp": "^0.35.6",
     "zod": "^4.1.0"
   },
   "devDependencies": {

@@ -16,7 +16,7 @@ type Ref = { kind: 'outfit' | 'tryon'; id: string };
 
 function Thumb({ kind, refId, book }: { kind: 'outfit' | 'tryon' | 'item'; refId: string; book: Book }) {
   const t = useT();
-  if (kind === 'tryon') { const x = book.tryons.find((y) => y.id === refId); return x?.resultPhotoId ? <Frame id={x.resultPhotoId} alt={t('look.tryons')} ratio="3/4" variant="thumb" /> : null; }
+  if (kind === 'tryon') { const x = book.tryons.find((y) => y.id === refId); return x?.resultPhotoId ? <Frame id={x.resultPhotoId} alt={t('look.tryons')} ratio="3/4" variant="thumb" top /> : null; }
   if (kind === 'outfit') { const o = book.outfits.find((y) => y.id === refId); return o ? <FlatLay items={book.items} ids={o.itemIds} compact /> : null; }
   const it = book.items.find((y) => y.id === refId);
   return it ? <div className="frame stage relative aspect-[3/4]"><Cutout item={it} className="absolute inset-0 h-full w-full" /></div> : null;
@@ -48,7 +48,7 @@ export default function Lookbook() {
               <ul className="stagger m-0 grid list-none grid-cols-2 gap-4 p-0 md:grid-cols-4 xl:grid-cols-5" data-testid="lookbook-tryons">
                 {b.tryons.map((x) => (
                   <li key={x.id} className="group relative">
-                    <button type="button" className="block w-full text-left" onClick={() => setView(x)}><Frame id={x.resultPhotoId} alt={t('look.tryons')} ratio="3/4" variant="thumb" /></button>
+                    <button type="button" className="block w-full text-left" onClick={() => setView(x)}><Frame id={x.resultPhotoId} alt={t('look.tryons')} ratio="3/4" variant="thumb" top /></button>
                     <div className="mt-2 flex items-center justify-between gap-2"><span className="text-[12.5px] text-mute">{date(x.createdAt)} <span className={cx('chip ml-1', x.status === 'verified' && 'chip-on')}>{t(x.status === 'verified' ? 'look.verified' : 'look.warning')}</span></span>
                       <span className="flex gap-1"><button className={cx('btn btn-quiet btn-sm', x.favourite && 'text-champagne')} aria-pressed={x.favourite} aria-label={x.favourite ? t('look.unfav') : t('look.fav')} onClick={() => void run(() => patch(`/api/tryon/${x.id}`, { favourite: !x.favourite }))}><Icon name="heart" size={16} /></button>
                         <button className="btn btn-quiet btn-sm" aria-label={t('look.addTo')} onClick={() => setPick({ kind: 'tryon', id: x.id })}><Icon name="plus" size={16} /></button></span></div>

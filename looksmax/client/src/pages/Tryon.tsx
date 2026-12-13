@@ -115,7 +115,7 @@ export default function Tryon() {
                   <div><Seal ok={false} size={72} /><p className="display mt-5 text-[2rem]">{t('lock.withheld')}</p><p className="mx-auto mt-3 max-w-[26rem] text-[14px] text-silver">{current.warning}</p></div>
                 </div>
               ) : personId ? (
-                <Frame id={personId} alt={t('try.yourPhoto')} ratio={String(stageRatio)} stage caption={t('try.yourPhoto')} />
+                <Frame id={personId} alt={t('try.yourPhoto')} ratio={String(stageRatio)} stage top caption={t('try.yourPhoto')} />
               ) : (
                 <Empty title={t('try.needPhoto')} body={t('try.needPhotoBody')} />
               )}
@@ -126,7 +126,7 @@ export default function Tryon() {
             {current && <div className="mb-8"><Verdict v={current} /></div>}
             <Section title={t('try.step1')} className="mb-8">
               <ul className="m-0 flex list-none gap-3 overflow-x-auto p-0 pb-2">
-                {photos.map((p) => <li key={p.id} className="w-[88px] shrink-0"><button aria-pressed={personId === p.id} onClick={() => { setPerson(p.id); setActive(null); }} className={cx('block w-full overflow-hidden rounded-[2px] border', personId === p.id ? 'border-champagne' : 'border-line')} aria-label={t('try.usePhoto')}><div className="frame" style={{ aspectRatio: String(stageRatio) }}><Photo id={p.id} variant="thumb" alt={t('try.usePhoto')} className="h-full w-full" /></div></button></li>)}
+                {photos.map((p) => <li key={p.id} className="w-[88px] shrink-0"><button aria-pressed={personId === p.id} onClick={() => { setPerson(p.id); setActive(null); }} className={cx('block w-full overflow-hidden rounded-[2px] border', personId === p.id ? 'border-champagne' : 'border-line')} aria-label={t('try.usePhoto')}><div className="frame" style={{ aspectRatio: String(stageRatio) }}><Photo id={p.id} variant="thumb" alt={t('try.usePhoto')} className="h-full w-full" top /></div></button></li>)}
               </ul>
               <details className="mt-3" open={photos.length === 0}><summary className="cursor-pointer text-[13.5px] text-silver">{t('try.newPhoto')}</summary><div className="mt-4 max-w-[260px]"><PhotoCapture kind="body" guide="body" label={t('body.photo')} hint={t('body.photoHint')} onAccepted={(p) => { setPerson(p.id); void bodies.reload(); }} /></div></details>
             </Section>
@@ -149,7 +149,7 @@ export default function Tryon() {
               {tryons.map((x) => (
                 <li key={x.id}>
                   <button className={cx('block w-full text-left', active === x.id && 'ring-1 ring-champagne')} onClick={() => setActive(x.id)} aria-label={t('try.open')}>
-                    <div className="frame stage" style={{ aspectRatio: String(stageRatio) }}>{x.resultPhotoId ? <Photo id={x.resultPhotoId} variant="thumb" alt={t('try.open')} className="h-full w-full" /> : <div className="grid h-full place-items-center px-2 text-center text-[12px] text-alert">{t('lock.withheld')}</div>}</div>
+                    <div className="frame stage" style={{ aspectRatio: String(stageRatio) }}>{x.resultPhotoId ? <Photo id={x.resultPhotoId} variant="thumb" alt={t('try.open')} className="h-full w-full" top /> : <div className="grid h-full place-items-center px-2 text-center text-[12px] text-alert">{t('lock.withheld')}</div>}</div>
                   </button>
                   <div className="mt-2 flex items-center justify-between text-[12px] text-mute"><span className={cx('chip', x.status === 'verified' && 'chip-on')}>{t(`lock.${x.status}` as Key)}</span>
                     <span className="flex gap-1"><button aria-pressed={x.favourite} aria-label={t('try.favourite')} className={cx('p-1', x.favourite && 'text-champagne')} onClick={() => void fav(x)}><Icon name="heart" size={16} /></button><button aria-label={t('common.delete')} className="p-1" onClick={() => void remove(x)}><Icon name="trash" size={16} /></button></span></div>
