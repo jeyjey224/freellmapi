@@ -5,7 +5,7 @@
   "description": "Chiaro - a private stylist and honest appearance coach with real AI integration.",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",

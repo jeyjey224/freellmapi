@@ -18,7 +18,7 @@ All screenshots were taken from the running app with `npm run demo`: synthetic, 
 
 ## Quickstart
 
-Requires Node 22 or newer. Everything lives in this folder; it is its own package, not a workspace.
+Requires Node 22.12 or newer. Everything lives in this folder; it is its own package, not a workspace.
 
 ```bash
 npm ci
