@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FACIAL_HAIR_STYLES, HAIR_ARCHETYPES, type GroomingAi } from '../../../shared/schemas-style';
+import { FACIAL_HAIR_STYLES, type GroomingAi } from '../../../shared/schemas-style';
 import { get, post } from '../lib/api';
 import { useAsync, useJob } from '../lib/hooks';
 import { useT, type Key } from '../lib/i18n';
@@ -8,7 +8,7 @@ import { Compare } from '../components/Compare';
 import { NeedConsent } from '../components/Consent';
 import { BeardArt, HairArt } from '../components/HairArt';
 import { PhotoCapture } from '../components/PhotoCapture';
-import { cx, Dialog, Empty, ErrorNote, Page, Progress, Section, Seal, Spinner, useToast } from '../components/ui';
+import { cx, Dialog, Empty, ErrorNote, Page, Photo, Progress, Section, Seal, Spinner, useToast } from '../components/ui';
 
 interface Latest { grooming: { id: string; plan: GroomingAi | null; createdAt: string } | null; previews: { id: string; styleKey: string; basePhotoId: string; resultPhotoId: string | null; status: 'verified' | 'warning' | 'withheld'; detail: { warning: string | null } | null; createdAt: string }[] }
 
@@ -79,7 +79,7 @@ export default function Grooming() {
             {pv.length > 0 && (
               <Section title={t('groom.previews')}>
                 <ul className="m-0 flex list-none gap-4 overflow-x-auto p-0 pb-2" data-testid="hair-previews">
-                  {pv.map((p) => <li key={p.id} className="w-[150px] shrink-0"><button className="block w-full text-left" onClick={() => setView(p.id)}><div className="plate-flat grid aspect-[4/5] place-items-center p-2 text-center text-[12.5px]">{p.resultPhotoId ? <HairArt style={p.styleKey as (typeof HAIR_ARCHETYPES)[number]} size={84} /> : <span className="text-alert">{t('lock.withheld')}</span>}</div><p className="mt-2 text-[13px]">{t(`hair.${p.styleKey}` as Key)}</p><span className={cx('chip mt-1', p.status === 'verified' && 'chip-on')}>{t(`lock.${p.status}` as Key)}</span></button></li>)}
+                  {pv.map((p) => <li key={p.id} className="w-[150px] shrink-0"><button className="block w-full text-left" onClick={() => setView(p.id)}><div className="plate-flat relative aspect-[4/5] overflow-hidden">{p.resultPhotoId ? <Photo id={p.resultPhotoId} variant="thumb" alt={t(`hair.${p.styleKey}` as Key)} className="absolute inset-0 h-full w-full" /> : <span className="absolute inset-0 grid place-items-center px-2 text-center text-[12.5px] text-alert">{t('lock.withheld')}</span>}</div><p className="mt-2 text-[13px]">{t(`hair.${p.styleKey}` as Key)}</p><span className={cx('chip mt-1', p.status === 'verified' && 'chip-on')}>{t(`lock.${p.status}` as Key)}</span></button></li>)}
                 </ul>
               </Section>
             )}

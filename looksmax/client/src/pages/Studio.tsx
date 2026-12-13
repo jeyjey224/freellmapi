@@ -60,7 +60,7 @@ export default function Studio() {
           </div>
           <div className="fade mx-auto w-full max-w-[460px]" data-testid="hero-visual">
             {latest?.resultPhotoId ? (
-              <figure className="m-0"><Compare before={latest.personPhotoId} after={latest.resultPhotoId} ratio="4/5" /><figcaption className="mt-3 text-[13px] text-mute">{t('studio.heroCaption')}</figcaption></figure>
+              <figure className="m-0"><Compare before={latest.personPhotoId} after={latest.resultPhotoId} ratio="3/4" top /><figcaption className="mt-3 text-[13px] text-mute">{t('studio.heroCaption')}</figcaption></figure>
             ) : (
               <figure className="m-0"><div className="frame stage aspect-[4/5]"><MeasurePlate className="h-full w-full" /></div><figcaption className="mt-3 text-[13px] text-mute">{t('studio.heroDemo')}</figcaption></figure>
             )}

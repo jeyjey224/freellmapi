@@ -22,5 +22,5 @@ export const studio = {
   'qcol.black': 'Black', 'qcol.charcoal': 'Charcoal', 'qcol.grey': 'Grey', 'qcol.white': 'White', 'qcol.cream': 'Cream', 'qcol.beige': 'Beige', 'qcol.camel': 'Camel', 'qcol.brown': 'Brown', 'qcol.burgundy': 'Burgundy', 'qcol.rust': 'Rust', 'qcol.mustard': 'Mustard', 'qcol.olive': 'Olive', 'qcol.forest': 'Forest', 'qcol.teal': 'Teal', 'qcol.navy': 'Navy', 'qcol.denim': 'Denim', 'qcol.blue': 'Blue', 'qcol.lavender': 'Lavender', 'qcol.pink': 'Pink', 'qcol.taupe': 'Taupe',
   'opt.work': 'Work', 'opt.dates': 'Dates', 'opt.social': 'Social', 'opt.casual': 'Casual', 'opt.formal': 'Formal', 'opt.sport': 'Sport', 'opt.travel': 'Travel',
   'opt.cold': 'Cold', 'opt.temperate': 'Temperate', 'opt.warm': 'Warm', 'opt.office': 'Office', 'opt.student': 'Student', 'opt.active': 'Active', 'opt.creative': 'Creative', 'opt.remote': 'Remote', 'opt.budget': 'Lean', 'opt.mid': 'Standard', 'opt.premium': 'Premium',
-  'opt.neutral': 'Neutral', 'opt.unsure': 'Not sure', 'opt.low': 'Low', 'opt.medium': 'Medium', 'opt.high': 'High',
+  'opt.cool': 'Cool', 'opt.neutral': 'Neutral', 'opt.unsure': 'Not sure', 'opt.low': 'Low', 'opt.medium': 'Medium', 'opt.high': 'High',
 } as const;

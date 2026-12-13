@@ -59,7 +59,7 @@ export default function Lookbook() {
           </Section>
           <Section title={t('look.outfits')}>
             {b.outfits.length === 0 ? <p className="text-[14px] text-mute">{t('look.noOutfits')}</p> : (
-              <ul className="stagger m-0 grid list-none grid-cols-2 gap-5 p-0 md:grid-cols-4" data-testid="lookbook-outfits">
+              <ul className="stagger m-0 grid list-none grid-cols-2 gap-4 p-0 md:grid-cols-4 xl:grid-cols-5" data-testid="lookbook-outfits">
                 {b.outfits.map((o) => (
                   <li key={o.id}><FlatLay items={b.items} ids={o.itemIds} compact />
                     <div className="mt-2 flex items-start justify-between gap-2"><div><p className="text-[14px]">{o.name ?? t('look.unnamed')}</p><p className="num text-[12.5px] text-mute">{t('look.score', { n: o.score })}</p></div>

@@ -53,7 +53,7 @@ export default function Settings() {
       </Section>
       <Section title={t('consent.title')}><ConsentPanel /></Section>
       <Section title={t('settings.wellbeing')}>
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid items-start gap-6 md:grid-cols-2">
           <div className="plate p-6">
             <label className="flex cursor-pointer items-start gap-4">
               <input type="checkbox" className="mt-1 h-[18px] w-[18px] accent-[#cdb48a]" checked={Boolean(user?.supportive)} onChange={(e) => void run(() => setSupportive(e.target.checked))} data-testid="supportive-toggle" />

@@ -19,8 +19,11 @@ function InstrumentForm({ inst, a, onChange }: { inst: Instrument; a: Record<str
   return (
     <details className="plate-flat group" data-testid={`inst-${inst.id}`}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
-        <span><span className="block text-[15.5px]">{pick(inst.name, locale)}</span><span className="text-[12.5px] text-mute">{pick(inst.citation, locale)} {inst.validated ? '' : `· ${t('life.ownCheck')}`}</span></span>
-        <span className={cx('chip', answered === inst.items.length && 'chip-on')}>{answered}/{inst.items.length}</span>
+        <span><span className="block text-[15.5px]">{pick(inst.name, locale)}</span><span className="text-[12.5px] text-mute">{pick(inst.citation, locale)}</span></span>
+        <span className="flex shrink-0 items-center gap-2">
+          {!inst.validated && <span className="chip" title={t('life.ownCheck')}>{t('life.ownCheckShort')}</span>}
+          <span className={cx('chip', answered === inst.items.length && 'chip-on')}>{answered}/{inst.items.length}</span>
+        </span>
       </summary>
       <div className="border-t hair px-5 py-4">
         {inst.items.map((it) => (

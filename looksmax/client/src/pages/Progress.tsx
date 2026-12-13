@@ -18,6 +18,7 @@ interface Cmp { a: ProgressEntry; b: ProgressEntry; pair: { comparable: boolean;
 
 /** Tiny dependency-free line chart. The text alternative carries the same information as the picture. */
 export function Spark({ points, label, unit }: { points: { at: string; value: number }[]; label: string; unit?: string }) {
+  const t = useT();
   const w = 220, h = 56, pad = 6;
   const vs = points.map((p) => p.value);
   const lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
@@ -33,11 +34,15 @@ export function Spark({ points, label, unit }: { points: { at: string; value: nu
         {points.length > 1 && <path d={d} fill="none" stroke="#a9acb3" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />}
         {points.map((p, i) => <circle key={`${p.at}${i}`} cx={x(i)} cy={y(p.value)} r={i === points.length - 1 ? 3.4 : 2} fill={i === points.length - 1 ? '#cdb48a' : '#a9acb3'} />)}
       </svg>
+      {points.length < 2 && <p className="mt-1 text-[12px] text-mute">{t('prog.oneEntry')}</p>}
     </figure>
   );
 }
 
 const SCALE = [1, 2, 3, 4, 5] as const;
+const KNOWN = new Set(['sleepHours', 'workouts', 'skincareDays', 'weightKg', 'mood', 'energy', 'analysis_overall', 'lifestyle_rses', 'lifestyle_pss4', 'lifestyle_minispin', 'lifestyle_who5', 'lifestyle_ipaq', 'lifestyle_sleep', 'lifestyle_drive', 'lifestyle_appearance']);
+const ORDER = (k: string) => (k.startsWith('analysis_') ? 0 : k.startsWith('checkin_') ? 1 : 2);
+const UNIT = (k: string) => (k.startsWith('analysis_') ? '/10' : k.startsWith('lifestyle_') ? '%' : undefined);
 
 function CheckInForm({ supportive, onSaved }: { supportive: boolean; onSaved: () => void }) {
   const t = useT();
@@ -98,7 +103,8 @@ export default function Progress() {
   const remove = async (id: string) => { await del(`/api/progress/entries/${id}`); setSel((s) => s.filter((x) => x !== id)); await ov.reload(); toast(t('prog.removed')); };
   const photoOf = (e: ProgressEntry) => e.alignedPhotoId ?? e.photoId;
   const c = cmp.data;
-  const series = Object.entries(d?.series ?? {}).filter(([, pts]) => pts.length > 0);
+  const series = Object.entries(d?.series ?? {}).filter(([, pts]) => pts.length > 0).sort(([a], [b]) => ORDER(a) - ORDER(b));
+  const label = (k: string) => { const base = k.replace('checkin_', ''); return KNOWN.has(base) ? t(`prog.s.${base}` as Key) : base.replace(/_/g, ' '); };
   const supportive = Boolean(d?.supportive ?? user?.supportive);
 
   return (
@@ -143,7 +149,7 @@ export default function Progress() {
               ) : <div className="grid aspect-[4/5] place-items-center px-4 text-center text-[13px] text-mute">{t('prog.noPhoto')}</div>}
               <div className="p-3.5">
                 <p className="text-[14px]">{fmt(e.date)}</p>
-                {e.checkin && <p className="tnum mt-1 text-[12.5px] text-mute">{Object.entries(e.checkin).filter(([k]) => !(supportive && k === 'weightKg')).map(([k, x]) => `${t(`prog.s.${k}` as Key)} ${x}`).join('  ')}</p>}
+                {e.checkin && <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px]">{Object.entries(e.checkin).filter(([k]) => !(supportive && k === 'weightKg')).map(([k, x]) => <span key={k}><span className="text-mute">{label(k)}</span> <span className="tnum text-silver">{x}</span></span>)}</p>}
                 {e.note && <p className="mt-2 text-[13px] text-silver">{e.note}</p>}
                 {e.photoId && e.comparability && (e.comparability.filterSuspected || Math.abs(e.comparability.yaw ?? 0) > 15) && <p className="mt-2 text-[12px] text-champagne">{t('prog.lowComparability')}</p>}
                 <button className="btn btn-quiet btn-sm mt-3" onClick={() => void remove(e.id)}>{t('common.delete')}</button>
@@ -153,11 +159,10 @@ export default function Progress() {
         </ul>
       </Section>
 
-      {(series.length > 0 || (d?.analyses.some((a) => a.overall != null) ?? false)) && (
+      {series.length > 0 && (
         <Section title={t('prog.trends')} aside={t('prog.trendsAside')}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="series">
-            {!supportive && d && d.analyses.filter((a) => a.overall != null).length > 0 && <Spark label={t('prog.overall')} points={d.analyses.filter((a) => a.overall != null).map((a) => ({ at: a.at, value: a.overall as number }))} unit="/10" />}
-            {series.map(([k, pts]) => <Spark key={k} label={t(`prog.s.${k.replace('checkin_', '')}` as Key)} points={pts} />)}
+            {series.map(([k, pts]) => <Spark key={k} label={label(k)} points={pts} unit={UNIT(k)} />)}
           </div>
         </Section>
       )}

@@ -6,7 +6,7 @@ export const tryon = {
   'try.run': 'Create preview ({n} pieces)', 'try.working': 'Creating and verifying', 'try.disclaimer': 'Previews show how garments might look; fit and fabric drape are approximations. The model is never allowed to change your face or body.',
   'try.gallery': 'Gallery', 'try.open': 'Open this try-on', 'try.favourite': 'Favourite', 'try.firstTime': 'Pick a photo and a few garments to create your first verified preview.',
   'lock.title': 'Identity lock', 'lock.verified': 'Verified', 'lock.warning': 'Shown with a warning', 'lock.withheld': 'Withheld',
-  'lock.verifiedBody': 'Your face, body and background match the original. Verified in {n} attempt(s).',
+  'lock.verifiedBody': 'Your face, body and background match the original. Verified after {n} attempts.', 'lock.verifiedFirst': 'Your face, body and background match the original. Verified on the first attempt.',
   'lock.identity': 'Same face, hair and skin tone', 'lock.body': 'Body shape unchanged', 'lock.garment': 'Garments match your pieces', 'lock.background': 'Background preserved',
   'lock.metrics': 'Measured similarity', 'lock.headSsim': 'Face structure', 'lock.headHist': 'Skin tone drift', 'lock.headPhash': 'Face hash distance', 'lock.bgSsim': 'Background', 'lock.rawDrift': 'Before restoring protected regions the raw model output matched the face at {v}.',
   'lock.attempts': '{n} attempts', 'lock.attemptPassed': 'Passed all checks.', 'lock.attemptFailed': 'Did not pass verification.',

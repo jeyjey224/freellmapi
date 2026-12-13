@@ -6,7 +6,7 @@ import { get, put } from '../lib/api';
 import { useAsync } from '../lib/hooks';
 import { useT, type Key } from '../lib/i18n';
 import { NeedConsent } from '../components/Consent';
-import { cx, ErrorNote, Meter, Notice, Page, Progress, Section, Spinner, useToast } from '../components/ui';
+import { cx, ErrorNote, Meter, Notice, Page, Section, Spinner, useToast } from '../components/ui';
 
 /** English colour names are what the outfit engine understands; the swatch hex only previews them. */
 const PRESET: [string, string][] = [['black', '#111111'], ['charcoal', '#36393e'], ['grey', '#808285'], ['white', '#f5f5f2'], ['cream', '#efe6d2'], ['beige', '#d6c6a8'], ['camel', '#b58a54'], ['brown', '#5e4330'], ['burgundy', '#5a1f2b'], ['rust', '#a14a2a'], ['mustard', '#c99a2e'], ['olive', '#6b6b3a'], ['forest', '#254a33'], ['teal', '#1f6f73'], ['navy', '#1c2a47'], ['denim', '#43607f'], ['blue', '#2e5fa8'], ['lavender', '#a79bc9'], ['pink', '#d98ba3'], ['taupe', '#8b7e74']];
@@ -100,7 +100,7 @@ export default function StyleProfile() {
             </div>
             <label className="mb-7 block"><span className="mb-1 block text-[14px] text-bone">{t('sty.notes')}</span><textarea className="field min-h-[4.5rem]" maxLength={300} value={quiz.notes ?? ''} onChange={(e) => set('notes', e.target.value)} /><span className="mt-1 block text-[12.5px] text-mute">{t('sty.notesHint')}</span></label>
             <ErrorNote error={err} />
-            {busy && <div className="mb-4"><Progress value={50} stage={t('sty.working')} /></div>}
+            {busy && <p className="mb-4 flex items-center gap-2 text-[13.5px] text-silver" role="status"><Spinner />{t('sty.working')}</p>}
             <button className="btn btn-primary" disabled={busy} onClick={() => void submit()} data-testid="build-style">{busy ? <Spinner /> : ranked.length ? t('sty.rebuild') : t('sty.build')}</button>
           </div>
         </NeedConsent>

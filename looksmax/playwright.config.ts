@@ -1,4 +1,20 @@
+import { existsSync, readdirSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
+
+/** Playwright 1.66 wants chromium build 1259 but sandboxes often ship an older preinstalled one; use whatever is on disk. */
+function findChromium(): string | undefined {
+  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
+  const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, '/opt/pw-browsers', `${process.env.HOME ?? ''}/.cache/ms-playwright`].filter((r): r is string => Boolean(r));
+  for (const root of roots) {
+    let dirs: string[] = [];
+    try { dirs = readdirSync(root).sort().reverse(); } catch { continue; }
+    for (const [prefix, rel] of ([['chromium_headless_shell-', 'chrome-headless-shell-linux64/chrome-headless-shell'], ['chromium-', 'chrome-linux64/chrome'], ['chromium-', 'chrome-linux/chrome']] as const)) {
+      for (const d of dirs) { const p = `${root}/${d}/${rel}`; if (d.startsWith(prefix) && existsSync(p)) return p; }
+    }
+  }
+  return undefined;
+}
+
 
 const PORT = 4143;
 const MOCK = 4141;
@@ -13,14 +29,14 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 1280, height: 860 },
     launchOptions: {
-      executablePath: process.env.CHROMIUM_PATH || undefined,
+      executablePath: findChromium(),
       args: ['--no-sandbox'],
     },
     trace: 'off',
   },
   webServer: [
     {
-      command: 'npx tsx test/mock-ai/run.ts',
+      command: 'node --import tsx test/mock-ai/run.ts',
       env: { MOCK_AI_PORT: String(MOCK) },
       url: `http://localhost:${MOCK}/health`,
       reuseExistingServer: false,

@@ -53,7 +53,8 @@ export async function makeCutout(input: Buffer): Promise<CutoutResult> {
   }
   const alpha = Buffer.alloc(w * h);
   for (let i = 0; i < w * h; i++) alpha[i] = mask[i] ? 0 : 255;
-  const soft = await sharp(alpha, { raw: { width: w, height: h, channels: 1 } }).blur(1.1).linear(1.6, -90).toBuffer();
+  // toColourspace('b-w') matters: without it sharp widens the mask to three identical channels and joinChannel then reads garbage as alpha.
+  const soft = await sharp(alpha, { raw: { width: w, height: h, channels: 1 } }).blur(1.1).linear(1.6, -90).toColourspace('b-w').raw().toBuffer();
   const rgba = await sharp(data, { raw: { width: w, height: h, channels: 3 } }).joinChannel(soft, { raw: { width: w, height: h, channels: 1 } }).raw().toBuffer();
   const padX = Math.round((maxX - minX) * 0.05) + 4, padY = Math.round((maxY - minY) * 0.05) + 4;
   const left = Math.max(0, minX - padX), top = Math.max(0, minY - padY);

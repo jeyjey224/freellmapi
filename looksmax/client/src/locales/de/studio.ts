@@ -23,5 +23,5 @@ export const studio: Record<keyof typeof en, string> = {
   'qcol.black': 'Schwarz', 'qcol.charcoal': 'Anthrazit', 'qcol.grey': 'Grau', 'qcol.white': 'Weiß', 'qcol.cream': 'Creme', 'qcol.beige': 'Beige', 'qcol.camel': 'Camel', 'qcol.brown': 'Braun', 'qcol.burgundy': 'Bordeaux', 'qcol.rust': 'Rost', 'qcol.mustard': 'Senf', 'qcol.olive': 'Oliv', 'qcol.forest': 'Tannengrün', 'qcol.teal': 'Petrol', 'qcol.navy': 'Marine', 'qcol.denim': 'Denim', 'qcol.blue': 'Blau', 'qcol.lavender': 'Lavendel', 'qcol.pink': 'Rosa', 'qcol.taupe': 'Taupe',
   'opt.work': 'Arbeit', 'opt.dates': 'Dates', 'opt.social': 'Gesellschaft', 'opt.casual': 'Freizeit', 'opt.formal': 'Festlich', 'opt.sport': 'Sport', 'opt.travel': 'Reisen',
   'opt.cold': 'Kalt', 'opt.temperate': 'Gemäßigt', 'opt.warm': 'Warm', 'opt.office': 'Büro', 'opt.student': 'Studium', 'opt.active': 'Aktiv', 'opt.creative': 'Kreativ', 'opt.remote': 'Homeoffice', 'opt.budget': 'Schlank', 'opt.mid': 'Standard', 'opt.premium': 'Premium',
-  'opt.neutral': 'Neutral', 'opt.unsure': 'Nicht sicher', 'opt.low': 'Niedrig', 'opt.medium': 'Mittel', 'opt.high': 'Hoch',
+  'opt.cool': 'Kühl', 'opt.neutral': 'Neutral', 'opt.unsure': 'Nicht sicher', 'opt.low': 'Niedrig', 'opt.medium': 'Mittel', 'opt.high': 'Hoch',
 };

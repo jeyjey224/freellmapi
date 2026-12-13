@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INSTRUMENTS } from '../shared/instruments.js';
+import { makeCutout } from '../server/engine/cutout.js';
 import { enforceItemRules } from '../server/routes/roadmap.js';
 import { bodyPhoto, garmentPhoto, portrait } from './support/synthetic.js';
 import { Api, startHarness, type Harness } from './helpers.js';
@@ -101,6 +102,22 @@ describe('lifestyle and supportive mode', () => {
 });
 
 describe('wardrobe, outfits and gaps', () => {
+  it('isolates garments with a real alpha mask and measures only garment colour', async () => {
+    for (const [kind, hex, name] of [['shoes', '#5e4330', 'brown'], ['jacket', '#36393e', 'charcoal'], ['pants', '#1c2a47', 'navy'], ['accessory', '#c99a2e', 'mustard']] as const) {
+      const out = await makeCutout(await garmentPhoto(kind, hex));
+      expect(out.mode, kind).toBe('alpha');
+      const { data, info } = await sharp(out.image).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      let opaque = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i]! > 128) opaque++;
+      const frac = opaque / (info.width * info.height);
+      expect(frac, `${kind} opaque share`).toBeGreaterThan(0.2);
+      expect(frac, `${kind} opaque share`).toBeLessThan(0.95);
+      expect(data[3], `${kind} corner is background`).toBeLessThan(64);
+      expect(out.colors[0]!.name, `${kind} dominant colour`).toBe(name);
+      expect(out.colors[0]!.share, `${kind} colour share`).toBeGreaterThan(0.6);
+    }
+  });
+
   it('turns garment photos into cut-outs with attributes', async () => {
     const specs: [string, string, string][] = [['tshirt', '#e8e6e1', 'tshirt'], ['shirt', '#27406b', 'shirt'], ['pants', '#2b2d33', 'pants'], ['jacket', '#3b3a36', 'jacket'], ['shoes', '#f2f2f2', 'shoes']];
     for (const [kind, color, cat] of specs) {
@@ -236,6 +253,8 @@ describe('grooming and hair previews', () => {
     expect(job.status, JSON.stringify(job)).toBe('done');
     const after = (await a.get('/api/grooming/latest')).json.previews;
     expect(after).toHaveLength(1);
+    expect(after[0].status, JSON.stringify(after[0].detail)).toBe('verified');
+    expect(after[0].resultPhotoId).toBeTruthy();
   });
 });
 

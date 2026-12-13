@@ -15,11 +15,20 @@ export function detectLocale(): Locale {
 
 export type T = (key: Key, vars?: Record<string, string | number>) => string;
 
+/** Dynamic keys (`t(`x.${y}` as Key)`) bypass the compiler, so a missing one is reported once instead of silently showing the key. */
+const reported = new Set<string>();
+function missing(key: string): void {
+  if (reported.has(key)) return;
+  reported.add(key);
+  console.error(`[i18n] missing translation key: ${key}`);
+}
+
 const Ctx = createContext<{ locale: Locale; t: T }>({ locale: 'en', t: (k) => en[k] as string });
 
 export function I18nProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
   const t = useCallback<T>((key, vars) => {
-    let s: string = DICTS[locale][key] ?? (en[key] as string) ?? key;
+    let s: string | undefined = DICTS[locale][key] ?? (en[key] as string | undefined);
+    if (s === undefined) { missing(key); s = key; }
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
     return s;
   }, [locale]);

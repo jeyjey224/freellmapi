@@ -95,12 +95,12 @@ export function PhotoCapture({ kind, guide, label, hint, onAccepted, current, ge
     <div className="min-w-0" data-testid={`capture-${guide}`}>
       <div className="frame stage" style={{ aspectRatio: guide === 'body' ? '3/4' : '4/5' }}>
         {cam ? <video ref={videoRef} playsInline muted className="h-full w-full -scale-x-100 object-cover" /> : preview ? <img src={preview} alt={label} /> : showId ? <Photo id={showId} alt={label} className="h-full w-full" /> : null}
-        {!preview && !showId && !cam && <div className="absolute inset-0 grid place-items-center px-6 text-center text-[13px] text-mute">{hint}</div>}
         {!accepted && <GuideOverlay guide={guide} />}
         {busy && <div className="absolute inset-0 z-[5] grid place-items-center bg-black/55 backdrop-blur-[2px]"><div className="flex items-center gap-3 text-[13px]"><Spinner />{busy === 'measure' ? t('cap.measuring') : t('common.uploading')}</div></div>}
         {accepted && <span className="chip chip-on absolute left-3 top-3 z-[5] bg-ink/70"><Icon name="check" size={13} />{t('common.photoOk')}</span>}
       </div>
       <p className="micro mt-2">{label}</p>
+      {hint && !preview && !showId && !cam && <p className="mt-1.5 text-[12.5px] leading-snug text-mute">{hint}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         {cam ? (
           <><button className="btn btn-primary btn-sm" onClick={snap}>{t('common.takePhoto')}</button><button className="btn btn-sm" onClick={closeCamera}>{t('common.cancel')}</button></>
