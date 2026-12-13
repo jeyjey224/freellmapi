@@ -58,10 +58,15 @@ export async function portrait(seed = 1, pose: PortraitPose = 'front', size = { 
   return grain(base, w, h);
 }
 
-/** Full-body figure. Layout constants are shared with the mock editor: torso y 0.23-0.55, legs 0.55-0.93. */
+/**
+ * Full-body figure. Layout constants are shared with the mock editor: torso y 0.23-0.55, legs 0.55-0.93.
+ * `sigma` is the film grain. It must stay high enough for the blur gate (Laplacian variance >= 45; 24 gives about 150)
+ * and low enough that the identity lock's head SSIM on the no-drift mock keeps a clear margin over its 0.93 threshold
+ * (grain 40 measured 0.931-0.934, i.e. a coin flip around the threshold; 24 measures about 0.95).
+ */
 export const BODY_LAYOUT = { head: { x: 0.4, y: 0.04, w: 0.2, h: 0.14 }, torso: { x: 0.3, y: 0.2, w: 0.4, h: 0.35 }, legs: { x: 0.34, y: 0.55, w: 0.32, h: 0.38 }, person: { x: 0.28, y: 0.03, w: 0.44, h: 0.92 } };
 
-export async function bodyPhoto(seed = 1, shirt = '#5b6b7a', pants = '#2c2f3a', size = { w: 800, h: 1400 }): Promise<Buffer> {
+export async function bodyPhoto(seed = 1, shirt = '#5b6b7a', pants = '#2c2f3a', size = { w: 800, h: 1400 }, sigma = 24): Promise<Buffer> {
   const { w, h } = size;
   const skin = SKIN[seed % SKIN.length]!;
   const hair = HAIR[(seed >> 1) % HAIR.length]!;
@@ -82,7 +87,7 @@ export async function bodyPhoto(seed = 1, shirt = '#5b6b7a', pants = '#2c2f3a', 
     <rect x="${px(L.legs.x + L.legs.w / 2 + 0.01, w)}" y="${px(L.legs.y, h)}" width="${px(L.legs.w / 2 - 0.01, w)}" height="${px(L.legs.h, h)}" rx="22" fill="${pants}"/>
     <rect x="${px(L.legs.x - 0.01, w)}" y="${px(0.925, h)}" width="${px(0.15, w)}" height="${px(0.03, h)}" rx="12" fill="#e9e6e0"/><rect x="${px(L.legs.x + 0.18, w)}" y="${px(0.925, h)}" width="${px(0.15, w)}" height="${px(0.03, h)}" rx="12" fill="#e9e6e0"/>
   </svg>`;
-  return grain(await sharp(Buffer.from(svg)).png().toBuffer(), w, h, 40);
+  return grain(await sharp(Buffer.from(svg)).png().toBuffer(), w, h, sigma);
 }
 
 export type GarmentKind = 'tshirt' | 'shirt' | 'pants' | 'shorts' | 'jacket' | 'shoes' | 'accessory';

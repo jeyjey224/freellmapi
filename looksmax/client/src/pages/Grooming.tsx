@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FACIAL_HAIR_STYLES, type GroomingAi } from '../../../shared/schemas-style';
-import { get, post } from '../lib/api';
+import { del, get, post } from '../lib/api';
 import { useAsync, useJob } from '../lib/hooks';
 import { useT, type Key } from '../lib/i18n';
 import type { PhotoView } from '../lib/types';
@@ -25,6 +25,13 @@ export default function Grooming() {
   const front = photoId ?? faces.data?.photos.find((p) => p.pose === 'front')?.id ?? faces.data?.photos[0]?.id ?? null;
   const pv = latest.data?.previews ?? [];
   const shown = pv.find((p) => p.id === view) ?? null;
+
+  const [delErr, setDelErr] = useState<Error | null>(null);
+  const removePreview = async (id: string) => {
+    if (!confirm(t('common.confirmDelete'))) return;
+    setDelErr(null);
+    try { await del(`/api/grooming/previews/${id}`); setView(null); await latest.reload(); toast(t('groom.previewDeleted')); } catch (e) { setDelErr(e as Error); }
+  };
 
   const make = async () => { if (!front) return; const d = await plan.run(() => post<{ jobId: string }>('/api/grooming', { photoId: front })); if (d) { await latest.reload(); toast(t('groom.ready')); } };
   const preview = async (key: string) => {
@@ -103,9 +110,15 @@ export default function Grooming() {
         {!g && !latest.loading && !plan.running && <Empty title={t('groom.empty')} />}
       </NeedConsent>
       <Dialog open={Boolean(shown)} onClose={() => setView(null)} title={shown ? t(`hair.${shown.styleKey}` as Key) : ''} wide>
-        {shown && (shown.resultPhotoId && shown.status !== 'withheld'
-          ? <div className="mx-auto max-w-[460px]"><Compare before={shown.basePhotoId} after={shown.resultPhotoId} ratio="4/5" /><p className="mt-4 text-[13px] text-silver">{shown.status === 'verified' ? t('groom.verified') : shown.detail?.warning}</p></div>
-          : <div className="grid place-items-center py-10 text-center"><Seal ok={false} size={72} /><p className="display mt-4 text-[1.8rem]">{t('lock.withheld')}</p><p className="mt-2 max-w-[26rem] text-silver">{shown.detail?.warning}</p></div>)}
+        {shown && (
+          <>
+            {shown.resultPhotoId && shown.status !== 'withheld'
+              ? <div className="mx-auto max-w-[460px]"><Compare before={shown.basePhotoId} after={shown.resultPhotoId} ratio="4/5" /><p className="mt-4 text-[13px] text-silver">{shown.status === 'verified' ? t('groom.verified') : shown.detail?.warning}</p></div>
+              : <div className="grid place-items-center py-10 text-center"><Seal ok={false} size={72} /><p className="display mt-4 text-[1.8rem]">{t('lock.withheld')}</p><p className="mt-2 max-w-[26rem] text-silver">{shown.detail?.warning}</p></div>}
+            <ErrorNote error={delErr} />
+            <div className="mt-6 flex justify-end"><button className="btn btn-quiet btn-sm" onClick={() => void removePreview(shown.id)} data-testid="delete-preview">{t('groom.deletePreview')}</button></div>
+          </>
+        )}
       </Dialog>
     </Page>
   );

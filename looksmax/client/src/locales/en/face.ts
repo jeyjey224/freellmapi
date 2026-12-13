@@ -11,6 +11,8 @@ export const face = {
   'face.analysing': 'Reading your photo', 'face.run': 'Run analysis', 'face.reuse': 'Your last front photo will be used.', 'face.empty': 'No analysis yet', 'face.supportiveNote': 'Supportive mode keeps numbers out of sight. The observations remain.',
   'face.notAssessable': 'Not assessable from this photo', 'face.hidden': 'Score hidden', 'face.evidence': 'What the model saw', 'face.measured': 'Measured', 'face.confidence': 'Confidence {level}', 'face.achievable': 'What can change', 'face.samples': '{n} passes: {values}',
   'face.frontAlt': 'Your front photo with analysis overlay', 'face.plate': 'Analysis {v}', 'face.measuredInBrowser': 'Measured on your device', 'face.overall': 'Overall',
+  'face.history': 'Earlier analyses', 'face.history.aside': 'Every run is kept, so you can see how the reading changes.',
+  'face.history.view': 'View', 'face.history.viewing': 'Showing', 'face.history.latest': 'Back to the latest analysis', 'face.history.hidden': 'Scores hidden',
   'face.calibration': 'Scale: 5 is the population average, 7 is roughly the top 15 percent. These are estimates from one photo, not a verdict.',
   'face.changes': 'Since analysis {v}', 'face.notComparable': 'These photos are not directly comparable.', 'face.features': 'Features',
   'face.limits': 'Limits and cautions', 'face.how': 'How this was produced', 'face.howBody': '{n} independent passes by {model}, median taken, spread shown as the error bar. Measured landmarks override impressions where they disagree.',

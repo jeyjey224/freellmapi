@@ -92,7 +92,15 @@ export function Empty({ title, body, action }: { title: string; body?: string; a
 
 /** Authenticated image from the encrypted blob store. */
 /** `top` anchors the crop to the top edge: tall full-body photos keep the head in frame. */
-export function Photo({ id, variant = 'full', alt, className, contain, top }: { id: string | null | undefined; variant?: 'full' | 'thumb'; alt: string; className?: string; contain?: boolean; top?: boolean }) {
+type PhotoProps = { id: string | null | undefined; variant?: 'full' | 'thumb'; alt: string; className?: string; contain?: boolean; top?: boolean };
+
+/** Keyed by image so that loaded/failed state never leaks from one picture to the next. */
+export function Photo(props: PhotoProps) {
+  return <PhotoImage key={`${props.id ?? ''}:${props.variant ?? 'full'}`} {...props} />;
+}
+
+function PhotoImage({ id, variant = 'full', alt, className, contain, top }: PhotoProps) {
+  const t = useT();
   const [ok, setOk] = useState(false);
   const [bad, setBad] = useState(false);
   if (!id) return <div className={cx('shimmer', className)} aria-hidden />;
@@ -103,6 +111,7 @@ export function Photo({ id, variant = 'full', alt, className, contain, top }: { 
         src={photoUrl(id, variant)} alt={alt} loading="lazy" decoding="async" onLoad={() => setOk(true)} onError={() => setBad(true)}
         className={cx(className, contain ? 'object-contain' : 'object-cover', top && 'object-top', 'transition-opacity duration-700', ok ? 'opacity-100' : 'opacity-0')}
       />
+      {bad && <div className="absolute inset-0 grid place-items-center px-3 text-center text-[12.5px] text-mute" data-testid="photo-gone">{t('photo.gone')}</div>}
     </>
   );
 }

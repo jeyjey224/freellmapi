@@ -1,6 +1,9 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EvidenceLevel } from '../shared/common.js';
+import { THRESHOLDS } from '../shared/lock.js';
 import { INSTRUMENTS } from '../shared/instruments.js';
 import { makeCutout } from '../server/engine/cutout.js';
 import { enforceItemRules } from '../server/routes/roadmap.js';
@@ -271,7 +274,7 @@ describe('virtual try-on with the identity lock', () => {
     const t = (await a.get(`/api/tryon/${job.result.tryonId}`)).json.tryon;
     expect(t.status).toBe('verified');
     expect(t.resultPhotoId).toBeTruthy();
-    expect(t.similarity.headSsim).toBeGreaterThan(0.93);
+    expect(t.similarity.headSsim, 'the no-drift mock must clear the lock with a margin, not by a hair').toBeGreaterThan(THRESHOLDS.headSsim + 0.01);
     ids.tryon = t.id;
   });
 
@@ -375,16 +378,122 @@ describe('progress tracking', () => {
   });
 });
 
+describe('deleting a single photo', () => {
+  const c = new Api('');
+  const own: Record<string, string> = {};
+  const count = (sql: string, ...p: unknown[]) => (h.db.prepare(sql).get(...p) as { c: number }).c;
+  const blobs = (): number => {
+    let n = 0;
+    const walk = (d: string): void => { for (const e of readdirSync(d, { withFileTypes: true })) { if (e.isDirectory()) walk(join(d, e.name)); else if (e.name.endsWith('.enc')) n++; } };
+    try { walk(join(h.dir, 'blobs')); } catch { return 0; }
+    return n;
+  };
+  const garment = async (kind: string, color: string) => {
+    const form = new FormData();
+    form.set('category', kind);
+    form.set('file', new Blob([new Uint8Array(await garmentPhoto(kind as never, color))], { type: 'image/jpeg' }), `${kind}.jpg`);
+    const r = await c.req('POST', '/api/wardrobe/items', undefined, { form });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    return r.json.item as { id: string; photoId: string; cutoutPhotoId: string };
+  };
+
+  it('removes a face photo, the hairstyle previews made from it and their files, and keeps the written analysis', async () => {
+    c.base = h.base;
+    await c.register();
+    await c.consentAll();
+    own.uid = (await c.get('/api/auth/me')).json.user.id;
+    const face = await c.upload(await portrait(31), { kind: 'face', pose: 'front' });
+    expect(face.status, JSON.stringify(face.json)).toBe(201);
+    own.face = face.json.photo.id;
+    expect((await c.waitJob((await c.post('/api/analysis', { frontPhotoId: own.face })).json.jobId)).status).toBe('done');
+    expect((await c.waitJob((await c.post('/api/grooming', { photoId: own.face })).json.jobId)).status).toBe('done');
+    const plan = (await c.get('/api/grooming/latest')).json.grooming.plan;
+    expect((await c.waitJob((await c.post('/api/grooming/previews', { photoId: own.face, styleKey: plan.hairstyles[0].key })).json.jobId)).status).toBe('done');
+    const preview = (await c.get('/api/grooming/latest')).json.previews[0];
+    own.previewImage = preview.resultPhotoId;
+    expect(own.previewImage).toBeTruthy();
+    expect(count('SELECT COUNT(*) c FROM hair_previews WHERE user_id=?', own.uid)).toBe(1);
+
+    const filesBefore = blobs();
+    const del = await c.del(`/api/photos/${own.face}`);
+    expect(del.status, JSON.stringify(del.json)).toBe(200);
+    expect(del.json.removed).toEqual({ hairPreviews: 1, tryOns: 0 });
+    expect(filesBefore - blobs(), 'the original and the preview image, each with its thumbnail').toBe(4);
+    for (const id of [own.face, own.previewImage]) expect((await c.req('GET', `/api/photos/${id}/image`, undefined, { raw: true })).status, id).toBe(404);
+    expect(count('SELECT COUNT(*) c FROM photos WHERE id IN (?,?)', own.face, own.previewImage)).toBe(0);
+    expect((await c.get('/api/grooming/latest')).json.previews).toEqual([]);
+    expect((await c.get('/api/photos?kind=face')).json.photos).toEqual([]);
+    const latest = (await c.get('/api/analysis/latest')).json.analysis;
+    expect(latest, 'the written analysis stays in the history').not.toBeNull();
+    expect(latest.photoIds.front, 'it still names the photo that is gone').toBe(own.face);
+    const trail = h.db.prepare("SELECT detail_json FROM audit_log WHERE user_id=? AND action='photo_delete'").all(own.uid) as { detail_json: string }[];
+    expect(trail.map((t) => JSON.parse(t.detail_json))).toEqual([{ id: own.face, kind: 'face', hairPreviews: 1, tryOns: 0 }]);
+  });
+
+  it('removes a full-body photo with the try-ons made from it, but keeps the garments and the saved look list tidy', async () => {
+    const shirt = await garment('shirt', '#27406b');
+    const body = await c.upload(await bodyPhoto(33), { kind: 'body', pose: 'full-body' });
+    expect(body.status, JSON.stringify(body.json)).toBe(201);
+    own.body = body.json.photo.id;
+    const run = await c.post('/api/tryon', { personPhotoId: own.body, itemIds: [shirt.id] });
+    expect(run.status, JSON.stringify(run.json)).toBe(202);
+    const job = await c.waitJob(run.json.jobId);
+    expect(job.status, JSON.stringify(job)).toBe('done');
+    const tryon = (await c.get(`/api/tryon/${job.result.tryonId}`)).json.tryon;
+    expect(tryon.resultPhotoId).toBeTruthy();
+    const coll = await c.post('/api/style/collections', { name: 'Keepers' });
+    expect((await c.post(`/api/style/collections/${coll.json.collection.id}/items`, { kind: 'tryon', refId: tryon.id })).status).toBe(201);
+    expect(count("SELECT COUNT(*) c FROM collection_items WHERE kind='tryon' AND user_id=?", own.uid)).toBe(1);
+
+    const del = await c.del(`/api/photos/${own.body}`);
+    expect(del.status, JSON.stringify(del.json)).toBe(200);
+    expect(del.json.removed).toEqual({ hairPreviews: 0, tryOns: 1 });
+    for (const id of [own.body, tryon.resultPhotoId]) expect((await c.req('GET', `/api/photos/${id}/image`, undefined, { raw: true })).status, id).toBe(404);
+    expect(count('SELECT COUNT(*) c FROM tryon_jobs WHERE user_id=?', own.uid)).toBe(0);
+    expect(count("SELECT COUNT(*) c FROM collection_items WHERE kind='tryon' AND user_id=?", own.uid), 'no dangling reference in the lookbook').toBe(0);
+    expect((await c.get('/api/tryon')).json.tryons ?? [], 'the try-on gallery is empty').toEqual([]);
+    expect(count('SELECT COUNT(*) c FROM wardrobe_items WHERE user_id=?', own.uid), 'the garment is untouched').toBe(1);
+    expect((await c.req('GET', `/api/photos/${shirt.photoId}/image`, undefined, { raw: true })).status).toBe(200);
+  });
+
+  it('refuses to delete an image that belongs to a garment or a check-in, and never touches someone else\'s photo', async () => {
+    const pants = await garment('pants', '#2b2d33');
+    const prog = await c.upload(await portrait(34), { kind: 'progress', pose: 'front' });
+    expect(prog.status, JSON.stringify(prog.json)).toBe(201);
+    const entry = await c.post('/api/progress/entries', { photoId: prog.json.photo.id });
+    expect(entry.status, JSON.stringify(entry.json)).toBe(201);
+    const owned = [pants.photoId, pants.cutoutPhotoId, prog.json.photo.id, entry.json.entry.alignedPhotoId].filter(Boolean) as string[];
+    expect(owned.length).toBe(4);
+    for (const id of owned) {
+      const r = await c.del(`/api/photos/${id}`);
+      expect(r.status, id).toBe(409);
+      expect(r.json.error.code).toBe('belongs_to_item');
+      expect((await c.req('GET', `/api/photos/${id}/image`, undefined, { raw: true })).status, 'still there').toBe(200);
+    }
+    const stranger = new Api(h.base);
+    await stranger.register();
+    expect((await stranger.del(`/api/photos/${prog.json.photo.id}`)).status).toBe(404);
+    // The owning item still removes its own images, as before.
+    expect((await c.del(`/api/progress/entries/${entry.json.entry.id}`)).status).toBe(200);
+    expect((await c.req('GET', `/api/photos/${prog.json.photo.id}/image`, undefined, { raw: true })).status).toBe(404);
+    expect((await c.req('GET', `/api/photos/${entry.json.entry.alignedPhotoId}/image`, undefined, { raw: true })).status).toBe(404);
+  });
+});
+
 describe('export and deletion cover the feature tables', () => {
   it('exports every owned table and hard-deletes everything including encrypted blobs', async () => {
     const ex = await a.req('GET', '/api/account/export', undefined, { raw: true });
     expect(ex.status).toBe(200);
     expect(ex.buf!.length).toBeGreaterThan(1000);
+    const uid = (await a.get('/api/auth/me')).json.user.id as string;
+    const tables = ['wardrobe_items', 'tryon_jobs', 'progress_entries', 'outfits', 'collections', 'roadmap_items', 'analyses', 'photos', 'hair_previews', 'roadmap_meta'];
+    const rows = (t: string, who: string) => (h.db.prepare(`SELECT COUNT(*) c FROM ${t} WHERE user_id=?`).get(who) as { c: number }).c;
+    const before = Object.fromEntries(tables.map((t) => [t, rows(t, uid)]));
+    for (const t of tables) expect(before[t], `${t}: the account owns rows before it is deleted (the test would be vacuous otherwise)`).toBeGreaterThan(0);
     const del = await a.post('/api/account/delete', { password: 'correct horse battery', confirm: 'DELETE' });
     expect(del.status).toBe(200);
     expect(del.json.photosRemoved).toBeGreaterThan(5);
-    for (const t of ['wardrobe_items', 'tryon_jobs', 'progress_entries', 'outfits', 'collections', 'roadmap_items', 'analyses', 'photos', 'hair_previews', 'roadmap_meta']) {
-      expect((h.db.prepare(`SELECT COUNT(*) c FROM ${t}`).get() as { c: number }).c, t).toBe(0);
-    }
+    // Per account, not per table: other accounts in the same database (see the block above) keep their rows.
+    for (const t of tables) expect(rows(t, uid), t).toBe(0);
   });
 });

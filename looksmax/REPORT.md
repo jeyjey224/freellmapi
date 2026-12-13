@@ -4,9 +4,9 @@ An honest account of what was built, how it was built, how it was verified and w
 
 ## 1. Outcome
 
-Chiaro is a self-contained product in this folder: Express 5 + SQLite on the server (about 4.7k lines including SQL), React 19 + Vite + Tailwind 4 on the client (17 page components, English and German), 24 tables, three AI adapters (OpenAI-compatible, Gemini native, a mock that exists for tests and the demo only), 74 unit/integration tests in 5 files and 29 browser end-to-end tests (final tree, section 4).
+Chiaro is a self-contained product in this folder: Express 5 + SQLite on the server (about 4.7k lines including SQL), React 19 + Vite + Tailwind 4 on the client (17 page components, English and German), 24 tables, three AI adapters (OpenAI-compatible, Gemini native, a mock that exists for tests and the demo only), 77 unit/integration tests in 5 files and 32 browser end-to-end tests (final tree, section 4).
 
-Every area of the brief is implemented, and the end-to-end suite walks the main journeys through the real UI against the mock AI (UI reachability of every route was part of the review in section 4; a handful of routes have no screen yet, see section 5). What could **not** be shown is real model quality: no AI provider key existed in the build environment, so no real provider was ever called. Section 5 and the README spell out what that means per feature.
+Every area of the brief is implemented, and the end-to-end suite walks the main journeys through the real UI against the mock AI (UI reachability of every route was part of the review in section 4; the three routes that had no screen at that point have one now). What could **not** be shown is real model quality: no AI provider key existed in the build environment, so no real provider was ever called. Section 5 and the README spell out what that means per feature.
 
 ## 2. How it was built
 
@@ -69,7 +69,7 @@ Of twelve README claims it checked, nine held. Three failed: export and delete, 
 | 3 | With the default gateway not running, text and vision features showed a bare error instead of the "not configured" card | **Fixed.** A refused connection to a local address is now `not_configured` with the exact variables to set; a remote host that fails stays `unavailable`. Tested against a closed local port |
 | 4 | Roadmap items copied from the lifestyle check carried a canned cost, effort and impact | **Fixed.** Stored and shown as "not rated" in the app and in the printable export |
 | 5 | Two tautological tests; a progress test that silently returned | **Fixed.** Evidence level is asserted against the enum, and the progress comparison is a deterministic front-versus-front and front-versus-profile pair |
-| 6 | Routes without a screen: delete one photo, delete one preview, analysis history | **Open**, listed in section 5 |
+| 6 | Routes without a screen: delete one photo, delete one preview, analysis history | **Fixed.** Settings lists the face and full-body photos with a delete button. Deleting one also removes the hairstyle previews and try-ons made from it; written analyses and the body profile stay and show a "photo deleted" placeholder; an image that belongs to a garment, check-in, try-on or preview is refused with `409`. The preview dialog has a delete button, and the Face page lists earlier analyses and opens an older one. API tests plus three e2e tests; layout checked by the screenshot audit |
 | 7 | Client-supplied geometry was prompted as "computed deterministically" | **Fixed in wording and hygiene.** The prompt now says the numbers are reported by the user's browser, unverified, to be reconciled with the image; free-text limit notes are sanitised. The server still cannot verify them |
 | 8 | Capsule gaps ignore lifestyle; saved critiques were truncated JSON; AI-off garment defaults were labelled "manual" | **Fixed / documented.** Critiques are stored whole against a schema; defaults are labelled `default` with low confidence and a visible notice; the README now says the capsule comes from a fixed template per aesthetic and climate |
 
@@ -95,25 +95,26 @@ One chain, run after the last code change, from this folder:
 | Check | Result |
 |---|---|
 | `npm run typecheck` (server, client, e2e; strict) | clean |
-| `npm test` | 74 / 74 in 5 files: `core` 19, `ai-gateway` 18, `features` 26, `geometry` 6, `prompt-hygiene` 5 |
-| `npm run build` | ok; main bundle 361 kB (118 kB gzip) |
-| `npm run test:e2e` | 29 / 29, 1.4 minutes |
+| `npm test` | 77 / 77 in 5 files: `core` 19, `ai-gateway` 18, `features` 29, `geometry` 6, `prompt-hygiene` 5 |
+| `npm run build` | ok; main bundle 364 kB (119 kB gzip) |
+| `npm run test:e2e` | 32 / 32, 1.8 minutes |
 | `npm audit` | 0 vulnerabilities |
+| Screenshot audit (every page at 390 x 844 and 1440 x 900, English and German, 52 views) | clean: no horizontal overflow, clipped text, raw i18n key, console error or failed request |
 
-**Not run:** HawkScan (no `HAWK_API_KEY`), the screenshot audit after the review round (no layout was changed, one small notice was added to the closet and one to the roadmap), any load or soak test, Firefox or Safari. Nothing here has ever been run against a real AI provider.
+**Not run:** HawkScan (no `HAWK_API_KEY`), any load or soak test, Firefox or Safari. Nothing here has ever been run against a real AI provider.
 
 ## 5. What is still unproven
 
 The README lists the known gaps; the ones that matter most:
 
 1. **No real AI provider has been called.** Prompts, score calibration, garment-attribute accuracy, edit fidelity and the reliability of the vision verdict are unmeasured. The adapters match the documented REST shapes and were exercised against a scripted server that speaks them.
-2. **Real faces.** Landmark geometry ran on synthetic faces only. The identity-lock thresholds in `shared/lock.ts` were set against synthetic images and must be re-tuned on real photographs, especially profile and 45-degree views.
+2. **Real faces.** Landmark geometry ran on synthetic faces only. The identity-lock thresholds in `shared/lock.ts` were set against synthetic images and must be re-tuned on real photographs, especially profile and 45-degree views. Even on the synthetic try-on fixture the head threshold is cleared by only about 0.02 (it was a coin flip before the fixture's film grain was lowered, which showed up as one flaky test in the last round).
 3. **Image editing needs a provider that offers it.** The FreeLLMAPI gateway in this repository has no image-edit route, so try-on and hairstyle previews report "not available" with it. Use an OpenAI-compatible host with `gpt-image-1` or Gemini (`.env.example`, profiles B and C).
 4. **Not built:** password reset, e-mail verification, multi-factor authentication, an offline write queue.
 5. **Content review.** Roadmap and wellbeing wording should be reviewed by a dermatologist, a stylist and a clinician before public use; the safety filters are rule-based (English and German) and can miss phrasing nobody thought of.
 6. **Landmarks are reported by the browser.** The server validates their shape and range, labels them as unverified in every prompt, and cannot recompute them; a hostile client could send invented geometry, which affects only that user's own analysis.
 7. **The identity lock is strongest where it is deterministic.** Face, hair and background are pasted back from the original. A change to the body or the garment fit outside those regions is judged only by the model's vision verdict, and that was only ever exercised against the scripted mock.
-8. **Routes without a screen.** Deleting a single photo (`DELETE /api/photos/:id`), deleting a single hair preview (`DELETE /api/grooming/previews/:id`) and the analysis history (`GET /api/analysis`, `GET /api/analysis/:id`) exist on the server but have no button yet. The review found them owner-scoped; only the photo route has an automated authorisation test. Hard delete of the whole account works and is tested.
+8. **Deleting one photo is narrower than deleting the account.** It removes the photo and what was made from it. Written results stay on purpose (analyses, body profile), and cached model answers (`ai_cache`, per account, keyed by a content hash) are not purged for a single photo; they are in the export and go with the account. Only the photo route has an automated authorisation test; the other delete routes were found owner-scoped in review.
 9. **Single process.** SQLite, in-memory limiters and the in-process job runner assume one node behind one TLS proxy.
 
 ## 6. Suggested next steps

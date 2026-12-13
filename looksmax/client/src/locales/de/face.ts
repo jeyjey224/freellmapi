@@ -12,6 +12,8 @@ export const face: Record<keyof typeof en, string> = {
   'face.analysing': 'Ihr Foto wird gelesen', 'face.run': 'Analyse starten', 'face.reuse': 'Ihr letztes Frontalfoto wird verwendet.', 'face.empty': 'Noch keine Analyse', 'face.supportiveNote': 'Der unterstützende Modus hält Zahlen verborgen. Die Beobachtungen bleiben.',
   'face.notAssessable': 'Auf diesem Foto nicht beurteilbar', 'face.hidden': 'Wert ausgeblendet', 'face.evidence': 'Was das Modell gesehen hat', 'face.measured': 'Gemessen', 'face.confidence': 'Sicherheit: {level}', 'face.achievable': 'Was sich ändern lässt', 'face.samples': '{n} Durchgänge: {values}',
   'face.frontAlt': 'Ihr Frontalfoto mit Analyse-Overlay', 'face.plate': 'Analyse {v}', 'face.measuredInBrowser': 'Auf Ihrem Gerät gemessen', 'face.overall': 'Gesamt',
+  'face.history': 'Frühere Analysen', 'face.history.aside': 'Jeder Durchlauf bleibt erhalten, damit Sie sehen, wie sich die Einschätzung verändert.',
+  'face.history.view': 'Ansehen', 'face.history.viewing': 'Angezeigt', 'face.history.latest': 'Zurück zur neuesten Analyse', 'face.history.hidden': 'Werte ausgeblendet',
   'face.calibration': 'Skala: 5 ist der Bevölkerungsdurchschnitt, 7 etwa die obersten 15 Prozent. Das sind Schätzungen aus einem Foto, kein Urteil.',
   'face.changes': 'Seit Analyse {v}', 'face.notComparable': 'Diese Fotos sind nicht direkt vergleichbar.', 'face.features': 'Merkmale',
   'face.limits': 'Grenzen und Vorsicht', 'face.how': 'So ist das entstanden', 'face.howBody': '{n} unabhängige Durchgänge mit {model}, Median gebildet, Streuung als Fehlerbalken. Gemessene Gesichtspunkte haben bei Widerspruch Vorrang vor Eindrücken.',

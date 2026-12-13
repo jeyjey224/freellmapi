@@ -92,11 +92,35 @@ export function photoRoutes(ctx: Ctx): Router {
     res.json({ ok: true });
   }));
 
+  /**
+   * Deleting an original (a face or full-body photo) also deletes the images that were made from it: hairstyle previews
+   * for a face photo, try-on results for a body photo. Check-in, garment, try-on and preview images belong to the item
+   * they sit in and go with it, so deleting one of those directly is refused instead of leaving the item half empty.
+   * Written results and numbers (an analysis, a body profile) are not images and stay in the history.
+   */
   r.delete('/:id', asyncH(async (req, res) => {
+    const u = req.user!;
     const id = z.string().uuid().parse(req.params.id);
-    ctx.photos.remove(req.user!.id, id);
-    audit(ctx.db, req.user!.id, 'photo_delete', { id }, req.ip);
-    res.json({ ok: true });
+    const row = ctx.photos.row(u.id, id);
+    if (row.kind !== 'face' && row.kind !== 'body') {
+      throw new HttpError(409, 'belongs_to_item', 'This image belongs to a check-in, garment, try-on or hairstyle preview. Delete that item instead; its image goes with it.');
+    }
+    const derived = ctx.db.transaction(() => {
+      const hair = ctx.db.prepare('SELECT result_photo_id FROM hair_previews WHERE user_id=? AND base_photo_id=?').all(u.id, id) as { result_photo_id: string | null }[];
+      const tryons = ctx.db.prepare('SELECT id, result_photo_id, raw_photo_id FROM tryon_jobs WHERE user_id=? AND person_photo_id=?').all(u.id, id) as { id: string; result_photo_id: string | null; raw_photo_id: string | null }[];
+      ctx.db.prepare('DELETE FROM hair_previews WHERE user_id=? AND base_photo_id=?').run(u.id, id);
+      for (const t of tryons) {
+        ctx.db.prepare('DELETE FROM tryon_jobs WHERE id=?').run(t.id);
+        ctx.db.prepare("DELETE FROM collection_items WHERE kind='tryon' AND ref_id=? AND user_id=?").run(t.id, u.id);
+      }
+      return { hair, tryons };
+    })();
+    const images = [...derived.hair.map((h) => h.result_photo_id), ...derived.tryons.flatMap((t) => [t.result_photo_id, t.raw_photo_id])];
+    for (const pid of images) if (pid && ctx.photos.tryRow(u.id, pid)) ctx.photos.remove(u.id, pid);
+    ctx.photos.remove(u.id, id);
+    const removed = { hairPreviews: derived.hair.length, tryOns: derived.tryons.length };
+    audit(ctx.db, u.id, 'photo_delete', { id, kind: row.kind, ...removed }, req.ip);
+    res.json({ ok: true, removed });
   }));
 
   return r;

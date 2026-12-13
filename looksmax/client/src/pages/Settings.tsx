@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CRISIS_RESOURCES } from '../../../shared/instruments';
-import { post } from '../lib/api';
+import { del, get, post } from '../lib/api';
 import { useApp } from '../lib/app';
-import { useLocale, useT } from '../lib/i18n';
+import { useAsync } from '../lib/hooks';
+import { useLocale, useT, type Key } from '../lib/i18n';
+import type { PhotoView } from '../lib/types';
 import { ConsentPanel } from '../components/Consent';
-import { Dialog, ErrorNote, Field, Page, Section, useToast } from '../components/ui';
+import { Dialog, ErrorNote, Field, Page, Photo, Section, useToast } from '../components/ui';
 
 export function CrisisResources() {
   const locale = useLocale();
@@ -20,6 +22,59 @@ export function CrisisResources() {
         ))}
       </ul>
     </aside>
+  );
+}
+
+/** The originals the user uploaded, with a way to delete each one. Images made from a photo are removed with it (server side). */
+function MyPhotos() {
+  const t = useT();
+  const locale = useLocale();
+  const toast = useToast();
+  const list = useAsync(async () => {
+    const [face, body] = await Promise.all([get<{ photos: PhotoView[] }>('/api/photos?kind=face'), get<{ photos: PhotoView[] }>('/api/photos?kind=body')]);
+    return [...face.photos, ...body.photos].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<Error | null>(null);
+  const remove = async (p: PhotoView) => {
+    if (!confirm(t('photos.confirm'))) return;
+    setBusy(p.id);
+    setErr(null);
+    try {
+      const r = await del<{ removed: { hairPreviews: number; tryOns: number } }>(`/api/photos/${p.id}`);
+      const n = r.removed.hairPreviews + r.removed.tryOns;
+      toast(n > 0 ? t('photos.removedMore', { n }) : t('photos.removed'));
+      await list.reload();
+    } catch (e) {
+      setErr(e as Error);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const photos = list.data ?? [];
+  return (
+    <>
+      <p className="mb-5 max-w-[44rem] text-[14px] text-silver">{t('photos.lead')}</p>
+      <ErrorNote error={err ?? list.error} {...(err ? {} : { onRetry: () => void list.reload() })} />
+      {list.data && photos.length === 0 && <p className="text-[14px] text-mute" data-testid="photos-empty">{t('photos.empty')}</p>}
+      <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-3 md:grid-cols-5" data-testid="my-photos">
+        {photos.map((p) => {
+          const pose = p.kind === 'body' || p.pose === 'full-body' ? null : p.pose; // a full-body photo is already named by its kind
+          const label = [t(`photos.kind.${p.kind}` as Key), pose ? t(`photos.pose.${pose}` as Key) : null].filter(Boolean).join(' · ');
+          const date = new Date(p.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+          return (
+            <li key={p.id} className="plate-flat flex flex-col p-2" data-testid="my-photo">
+              <div className="frame stage" style={{ aspectRatio: '4/5' }}><Photo id={p.id} variant="thumb" alt={label} className="h-full w-full" top /></div>
+              <div className="flex-1">
+                <p className="micro mt-2">{label}</p>
+                <p className="text-[12.5px] text-mute">{date}</p>
+              </div>
+              <button className="btn btn-quiet btn-sm mt-2" disabled={busy === p.id} aria-label={`${t('photos.delete')}: ${label}, ${date}`} onClick={() => void remove(p)} data-testid="delete-photo">{t('photos.delete')}</button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -63,6 +118,7 @@ export default function Settings() {
           <CrisisResources />
         </div>
       </Section>
+      <Section title={t('settings.photos')}><MyPhotos /></Section>
       <Section title={t('settings.privacy')}>
         <div className="grid gap-6 md:grid-cols-2">
           <div className="plate p-6">
