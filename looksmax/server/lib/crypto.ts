@@ -31,7 +31,10 @@ export function safeEqual(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
+// OWASP password-storage guidance: N=2^15, r=8, p=3 is the lowest-memory setting that matches the strength of
+// N=2^17, r=8, p=1 (about 32 MiB and 200 ms per hash here, instead of 128 MiB per concurrent login). The
+// parameters are stored inside every hash, so they can be raised again later without breaking existing accounts.
+const SCRYPT = { N: 32768, r: 8, p: 3, keylen: 64 };
 
 export function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
