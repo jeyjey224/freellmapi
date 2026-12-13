@@ -8,6 +8,5 @@ export default defineConfig({
     hookTimeout: 30_000,
     pool: 'forks',
     maxWorkers: 2,
-    minWorkers: 1,
   },
 });
