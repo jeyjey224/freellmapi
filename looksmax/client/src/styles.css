@@ -30,21 +30,20 @@
 @layer base {
   html { background: var(--color-ink); color-scheme: dark; -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; min-height: 100dvh; color: var(--color-bone); font-family: var(--font-sans); font-size: 15px; line-height: 1.55;
+    position: relative; margin: 0; min-height: 100dvh; color: var(--color-bone); font-family: var(--font-sans); font-size: 15px; line-height: 1.55;
     font-feature-settings: 'ss01', 'cv11'; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+    /* pixel-sized pools of light anchored to the page, so long pages and full-page captures look like the viewport does */
     background:
-      radial-gradient(120% 70% at 50% -12%, #1d1e23 0%, rgb(14 15 17 / 0) 62%),
-      radial-gradient(90% 60% at 100% 100%, #121216 0%, rgb(7 7 8 / 0) 70%),
+      radial-gradient(1500px 680px at 50% -100px, #1d1e23 0%, rgb(14 15 17 / 0) 100%),
+      radial-gradient(900px 520px at 100% 100%, #121216 0%, rgb(7 7 8 / 0) 100%),
       var(--color-ink);
-    background-attachment: fixed;
   }
-  /* film grain: a fixed tile of fractal noise, very low opacity, never interactive */
+  /* film grain and edge vignette cover the whole document (absolute, not fixed) */
   body::before {
-    content: ''; position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: 0.075; mix-blend-mode: overlay;
+    content: ''; position: absolute; inset: 0; z-index: 60; pointer-events: none; opacity: 0.075; mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   }
-  /* edge vignette */
-  body::after { content: ''; position: fixed; inset: 0; z-index: 59; pointer-events: none; box-shadow: inset 0 0 220px 60px rgb(0 0 0 / 0.55); }
+  body::after { content: ''; position: absolute; inset: 0; z-index: 59; pointer-events: none; box-shadow: inset 0 0 160px 20px rgb(0 0 0 / 0.5); }
   ::selection { background: var(--color-champagne); color: var(--color-ink); }
   :focus-visible { outline: 2px solid var(--color-champagne); outline-offset: 2px; border-radius: 2px; }
   h1, h2, h3 { font-weight: 400; margin: 0; }
@@ -59,6 +58,7 @@
 @layer components {
   .display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.012em; line-height: 1.02; }
   .display em { font-style: italic; color: var(--color-champagne); }
+  .kbd { display: inline-flex; min-width: 1.7rem; height: 1.7rem; align-items: center; justify-content: center; padding: 0 0.45rem; border: 1px solid var(--color-line2); border-bottom-width: 2px; border-radius: 3px; background: var(--color-plate); color: var(--color-bone); font-family: var(--font-mono); font-size: 12px; }
   .micro { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.17em; text-transform: uppercase; color: var(--color-mute); }
   .num { font-family: var(--font-display); font-variant-numeric: lining-nums; letter-spacing: -0.02em; }
   .tnum { font-variant-numeric: tabular-nums; }
@@ -85,7 +85,7 @@
   .btn-danger { border-color: rgb(194 112 106 / 0.5); color: var(--color-alert); }
   .btn-danger:hover:not(:disabled) { background: rgb(194 112 106 / 0.1); border-color: var(--color-alert); }
 
-  .field { width: 100%; min-height: 44px; padding: 0.55rem 0.8rem; border-radius: 3px; background: rgb(0 0 0 / 0.28); border: 1px solid var(--color-line2); color: var(--color-bone); font-size: 15px; transition: border-color 0.2s; }
+  .field { width: 100%; min-height: 44px; padding: 0.55rem 0.8rem; border-radius: 3px; background: rgb(255 255 255 / 0.035); border: 1px solid rgb(236 232 224 / 0.26); color: var(--color-bone); font-size: 15px; transition: border-color 0.2s; }
   .field::placeholder { color: var(--color-mute); }
   .field:hover { border-color: rgb(236 232 224 / 0.34); }
   .field:focus-visible { outline: none; border-color: var(--color-champagne); box-shadow: 0 0 0 3px rgb(205 180 138 / 0.14); }
@@ -103,8 +103,9 @@
   .frame > img, .frame > canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
   .stage { background: radial-gradient(70% 60% at 50% 38%, #24262b 0%, #121316 70%, #0b0b0d 100%); }
 
-  .tabs { display: flex; gap: 1.6rem; border-bottom: 1px solid var(--color-line); overflow-x: auto; scrollbar-width: none; }
+  .tabs { display: flex; gap: 1.15rem; border-bottom: 1px solid var(--color-line); overflow-x: auto; scrollbar-width: none; }
   .tab { position: relative; padding: 0.7rem 0; font-size: 14px; color: var(--color-mute); background: none; border: 0; cursor: pointer; white-space: nowrap; transition: color 0.2s; }
+  @media (min-width: 640px) { .tabs { gap: 1.6rem; } }
   .tab:hover { color: var(--color-bone); }
   .tab[aria-selected='true'] { color: var(--color-bone); }
   .tab[aria-selected='true']::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--color-champagne); }

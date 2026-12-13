@@ -138,6 +138,23 @@ const lifestyleRecs = (c: FixtureCtx) => ({
   supportNote: /supportive|elevated/i.test(c.prompt) ? t(c, 'Your answers suggest this is weighing on you. Talking to a GP or a psychotherapist can help, and you do not have to wait until it is worse.', 'Deine Antworten deuten darauf hin, dass dich das belastet. Ein Gespräch mit Hausarzt oder Psychotherapeut kann helfen, du musst nicht warten, bis es schlimmer wird.') : null,
 });
 
+/** Rough hue/lightness naming; enough for believable garment names from the test double. */
+function nameColour(r: number, g: number, b: number): string {
+  const R = r / 255, G = g / 255, B = b / 255;
+  const mx = Math.max(R, G, B), mn = Math.min(R, G, B), l = (mx + mn) / 2, d = mx - mn;
+  if (d < 0.08) return l < 0.18 ? 'black' : l < 0.42 ? 'charcoal' : l < 0.72 ? 'grey' : l < 0.9 ? 'light grey' : 'white';
+  const h0 = mx === R ? ((G - B) / d) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  const h = (h0 * 60 + 360) % 360;
+  if (h < 15 || h >= 345) return l < 0.3 ? 'burgundy' : 'red';
+  if (h < 45) return l < 0.45 ? 'brown' : l > 0.78 ? 'beige' : 'tan';
+  if (h < 70) return l > 0.8 ? 'cream' : 'mustard';
+  if (h < 165) return l < 0.3 ? 'forest' : l < 0.5 ? 'olive' : 'green';
+  if (h < 200) return 'teal';
+  if (h < 255) return l < 0.3 ? 'navy' : l > 0.65 ? 'sky blue' : 'blue';
+  if (h < 290) return 'purple';
+  return 'pink';
+}
+
 async function garmentAttrs(c: FixtureCtx) {
   const img = c.images[0]?.data;
   let name = 'Garment', cat = 'tshirt', hex = '#808080', colorName = 'grey';
@@ -153,7 +170,7 @@ async function garmentAttrs(c: FixtureCtx) {
     const bw = (maxX - minX + 1) / 120, bh = (maxY - minY + 1) / 120;
     const ratio = bw / Math.max(bh, 0.01);
     cat = bh < 0.2 ? 'accessory' : bh < 0.4 ? 'shoes' : bh < 0.55 ? 'shorts' : ratio < 0.8 ? 'pants' : bh < 0.7 ? 'tshirt' : bh < 0.77 ? 'shirt' : 'jacket';
-    if (n > 0) { const r = Math.round(sr / n), g = Math.round(sg / n), b = Math.round(sb / n); hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`; colorName = r > g + 20 && r > b + 20 ? 'red' : b > r + 15 ? 'blue' : g > r + 15 ? 'green' : r + g + b < 200 ? 'dark grey' : 'grey'; }
+    if (n > 0) { const r = Math.round(sr / n), g = Math.round(sg / n), b = Math.round(sb / n); hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`; colorName = nameColour(r, g, b); }
     name = `${colorName.replace(/^./, (m) => m.toUpperCase())} ${cat === 'tshirt' ? 'T-shirt' : cat}`;
   }
   const hint = /category hint: (\w+)/.exec(c.prompt)?.[1];
@@ -209,7 +226,7 @@ async function hairVerdict(c: FixtureCtx) {
   if (before && after) {
     const m = await sharp(before).metadata();
     const w = m.width ?? 1, h = m.height ?? 1;
-    const crop = (b: Buffer) => sharp(b).resize(w, h, { fit: 'fill' }).extract({ left: Math.floor(w * 0.3), top: Math.floor(h * 0.42), width: Math.floor(w * 0.4), height: Math.floor(h * 0.25) }).resize(40, 40, { fit: 'fill' }).greyscale().raw().toBuffer();
+    const crop = async (b: Buffer) => sharp(await sharp(b).resize(w, h, { fit: 'fill' }).toBuffer()).extract({ left: Math.floor(w * 0.3), top: Math.floor(h * 0.42), width: Math.floor(w * 0.4), height: Math.floor(h * 0.25) }).resize(40, 40, { fit: 'fill' }).greyscale().raw().toBuffer();
     const [a, b] = await Promise.all([crop(before), crop(after)]);
     let d = 0;
     for (let i = 0; i < a.length; i++) d += Math.abs(a[i]! - b[i]!);

@@ -40,8 +40,11 @@ function num(v: string | undefined, d: number): number {
 function loadMasterKey(dataDir: string, isProd: boolean): Buffer {
   const raw = process.env.MASTER_KEY?.trim();
   if (raw) {
-    // Accept 64-hex, base64 (32 bytes) or any passphrase (stretched with scrypt).
+    // Accept 64 hex characters or a passphrase (stretched with scrypt; at least 24 characters in production).
     if (/^[0-9a-f]{64}$/i.test(raw)) return Buffer.from(raw, 'hex');
+    if (isProd && raw.length < 24) {
+      throw new Error('MASTER_KEY is too short for production: use 64 hex characters (`openssl rand -hex 32`) or a passphrase of at least 24 characters. Refusing to start.');
+    }
     return scryptSync(raw, 'chiaro-master-key-v1', 32);
   }
   if (isProd) {

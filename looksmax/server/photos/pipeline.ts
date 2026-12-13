@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 import { HttpError } from '../lib/http.js';
 
 export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
@@ -17,12 +17,23 @@ export interface Hardened {
   format: 'jpeg' | 'webp';
 }
 
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Cheap pre-check so that only the three decoders we need (JPEG, PNG, WebP) ever see untrusted bytes; SVG, HEIF, TIFF and GIF loaders are never reached. */
+function hasAllowedMagic(b: Buffer): boolean {
+  if (b.length < 12) return false;
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return true;
+  if (b.subarray(0, 8).equals(PNG_MAGIC)) return true;
+  return b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP';
+}
+
 /**
- * Sniffs magic bytes via sharp (never trusts extension/MIME), rejects animated/huge images,
+ * Sniffs magic bytes (ours first, then sharp) (never trusts extension/MIME), rejects animated/huge images,
  * auto-orients, strips ALL metadata (EXIF/GPS/ICC/XMP) by re-encoding, and builds a thumbnail.
  */
 export async function hardenImage(input: Buffer, opts: { alpha?: boolean; maxEdge?: number } = {}): Promise<Hardened> {
-  let meta: sharp.Metadata;
+  if (!hasAllowedMagic(input)) throw new HttpError(415, 'unsupported_image', 'This file is not a readable JPEG, PNG or WebP image.');
+  let meta: Metadata;
   try {
     meta = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error' }).metadata();
   } catch (e) {

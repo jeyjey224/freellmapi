@@ -97,10 +97,16 @@ export function createApp(cfg: Config, opts: { db?: Db; provider?: Provider } = 
   void clientDir;
   if (staticDir) {
     app.use(express.static(staticDir, { index: false, maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('.html') || p.endsWith('sw.js')) res.setHeader('Cache-Control', 'no-cache'); } }));
-    app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(resolve(staticDir, 'index.html')));
+    // `root` matters: with an absolute path, a dot-directory anywhere above the app (e.g. a .claude/worktrees checkout) makes send() answer 404.
+    // Paths that look like files (a missing asset, /blobs/x.enc, ...) must 404 instead of answering 200 with the HTML shell.
+    app.get(/^(?!\/api\/).*/, (req, res, next) => {
+      if (/\.[a-z0-9]{1,8}$/i.test(req.path)) return next();
+      res.sendFile('index.html', { root: staticDir });
+    });
   } else {
     app.get('/', (_req, res) => res.type('text').send('Chiaro API is running. Build the client with `npm run build`, or run `npm run dev` and open the Vite URL.'));
   }
+  app.use((_req, res) => { res.status(404).type('text').send('Not found'); });
   app.use(errorMiddleware((m, e) => console.error('[error]', m, e instanceof Error ? e.stack : e)));
   return { app, ctx, db };
 }

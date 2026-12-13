@@ -1,7 +1,7 @@
 import type { wardrobe as en } from '../en/wardrobe';
 export const wardrobe: Record<keyof typeof en, string> = {
   'ward.title1': 'Die Garderobe,', 'ward.title2': 'die mitdenkt', 'ward.lead': 'Jedes Stück wird zum Freisteller auf neutralem Grund und nach Farbe, Schnitt und Formalität gelesen. Eine deterministische Engine bewertet dann, was zusammenpasst, und sagt warum.',
-  'ward.tab.closet': 'Kleiderschrank', 'ward.tab.outfits': 'Outfits', 'ward.tab.gaps': 'Lücken', 'ward.tab.body': 'Körper und Passform',
+  'ward.tab.closet': 'Kleiderschrank', 'ward.tab.outfits': 'Outfits', 'ward.tab.gaps': 'Lücken', 'ward.tab.body': 'Körper & Fit',
   'ward.add': 'Kleidungsstück hinzufügen', 'ward.addLead': 'Fotografieren Sie ein Teil, flach oder am Bügel, vor ruhigem Hintergrund. Chiaro stellt es frei und liest Farbe, Muster und Schnitt.', 'ward.category': 'Art', 'ward.categoryHint': 'Auf automatisch lassen, damit das Modell entscheidet.', 'ward.auto': 'Automatisch erkennen', 'ward.cutting': 'Wird freigestellt und gelesen', 'ward.photoTip': 'Gleichmäßiges Licht, ganzes Teil im Bild, ein Teil pro Foto.',
   'ward.edit': 'Kleidungsstück bearbeiten', 'ward.name': 'Name', 'ward.pattern': 'Muster', 'ward.fit': 'Passform', 'ward.formality': 'Formalität', 'ward.formalityHint': '1 Freizeit, 3 Smart Casual, 5 Gesellschaftsanzug', 'ward.fabric': 'Material', 'ward.colours': 'Farben', 'ward.seasons': 'Jahreszeiten',
   'ward.readByAi': 'Vom Modell gelesen, Sicherheit {c}. Korrigieren Sie, was nicht stimmt.', 'ward.manual': 'Von Ihnen bearbeitet.', 'ward.view': 'Ansicht', 'ward.view.grid': 'Raster', 'ward.view.rail': 'Kleiderstange',

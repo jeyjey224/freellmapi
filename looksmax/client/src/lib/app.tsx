@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ConsentScope } from '../../../shared/common';
-import { get, patch, post, setCsrf } from './api';
+import { ApiError, get, patch, post, setCsrf } from './api';
 import { I18nProvider, detectLocale, type Locale } from './i18n';
 
 export interface User { id: string; email: string; displayName: string | null; locale: Locale; adult: boolean; supportive: boolean }
@@ -9,6 +9,8 @@ interface Me { user: User | null; csrfToken: string | null; consent?: ConsentVie
 
 interface AppState {
   ready: boolean;
+  /** True when the first session lookup could not reach the server (offline shell). */
+  offline: boolean;
   user: User | null;
   consent: ConsentView | null;
   mock: boolean;
@@ -34,27 +36,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [guestLocale, setGuestLocale] = useState<Locale>(detectLocale());
   const [mockGuest, setMockGuest] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const m = await get<Me>('/api/auth/me');
+      setOffline(false);
       setCsrf(m.csrfToken);
       setMe(m);
       if (!m.user) {
         // The mock banner must also show on the sign-in screen; /api/status is public and cheap without ?deep.
         get<{ mock: boolean }>('/api/status').then((s) => setMockGuest(Boolean(s.mock))).catch(() => undefined);
       }
-    } catch {
+    } catch (e) {
+      // A dead network must not look like "signed out": keep the shell and offer a retry instead of the sign-in form.
+      if (e instanceof ApiError && e.code === 'network') { setOffline(true); return; }
       setMe({ user: null, csrfToken: null });
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const back = () => void refresh();
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, [refresh]);
 
   const locale: Locale = me?.user?.locale ?? guestLocale;
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
 
   const value = useMemo<AppState>(() => ({
-    ready: me !== null,
+    ready: me !== null || offline,
+    offline,
     user: me?.user ?? null,
     consent: me?.consent ?? null,
     mock: Boolean(me?.ai?.mock ?? mockGuest),
@@ -74,7 +86,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     signOut: async () => { await post('/api/auth/logout'); setCsrf(null); setMe({ user: null, csrfToken: null }); void refresh(); },
     setSupportive: async (on) => { await post('/api/lifestyle/supportive', { enabled: on }); await refresh(); },
     setConsent: (c) => setMe((m) => (m ? { ...m, consent: c } : m)),
-  }), [me, mockGuest, locale, refresh]);
+  }), [me, mockGuest, offline, locale, refresh]);
 
   return (
     <Ctx.Provider value={value}>

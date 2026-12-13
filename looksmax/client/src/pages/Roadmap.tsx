@@ -26,15 +26,15 @@ function Item({ it, onStatus, supportive }: { it: RoadmapItemView; onStatus: (s:
           <span className="mt-1 block text-[13.5px] text-silver">{it.what}</span>
           <span className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-mute">
             <span>{t(`cat.${it.category}` as Key)}</span>
-            <span>{t('road.cost', { min: it.costMin, max: it.costMax, cur: it.currency })}</span>
+            <span>{it.costMax === 0 ? t('road.free') : it.costMin === it.costMax ? `${it.costMax} ${it.currency}` : t('road.cost', { min: it.costMin, max: it.costMax, cur: it.currency })}</span>
             <span>{t('road.effort', { n: it.difficulty })}</span>
             <span>{it.timeToEffect}</span>
             <span>{t(`evid.${it.evidenceLevel}` as Key)}</span>
           </span>
         </button>
         {!supportive && (
-          <div className="hidden w-28 md:block" title={t('road.impactHint')}>
-            <p className="micro mb-1.5 text-right">{t('road.impact')} <span className="tnum text-bone">{it.impact.score.toFixed(0)}</span> <span className="text-mute">({it.impact.low.toFixed(0)}–{it.impact.high.toFixed(0)})</span></p>
+          <div className="hidden w-36 md:block" title={t('road.impactHint')}>
+            <p className="mb-1.5 flex items-baseline justify-end gap-2 whitespace-nowrap"><span className="micro">{t('road.impact')}</span><span className="num text-[1.35rem] leading-none text-bone">{it.impact.score.toFixed(0)}</span><span className="tnum text-[11.5px] text-mute">{it.impact.low.toFixed(0)}–{it.impact.high.toFixed(0)}</span></p>
             <Meter value={it.impact.score} low={it.impact.low} high={it.impact.high} label={t('road.impact')} />
           </div>
         )}

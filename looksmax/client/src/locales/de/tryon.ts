@@ -7,7 +7,7 @@ export const tryon: Record<keyof typeof en, string> = {
   'try.run': 'Vorschau erstellen ({n} Teile)', 'try.working': 'Wird erstellt und geprüft', 'try.disclaimer': 'Vorschauen zeigen, wie Kleidung wirken könnte; Passform und Fall des Stoffs sind Annäherungen. Das Modell darf Gesicht und Körper nie verändern.',
   'try.gallery': 'Galerie', 'try.open': 'Diese Anprobe öffnen', 'try.favourite': 'Favorit', 'try.firstTime': 'Wählen Sie ein Foto und ein paar Kleidungsstücke für Ihre erste geprüfte Vorschau.',
   'lock.title': 'Identitätssperre', 'lock.verified': 'Bestätigt', 'lock.warning': 'Mit Warnung gezeigt', 'lock.withheld': 'Zurückgehalten',
-  'lock.verifiedBody': 'Gesicht, Körper und Hintergrund stimmen mit dem Original überein. Bestätigt in {n} Versuch(en).',
+  'lock.verifiedBody': 'Gesicht, Körper und Hintergrund stimmen mit dem Original überein. Nach {n} Versuchen bestätigt.', 'lock.verifiedFirst': 'Gesicht, Körper und Hintergrund stimmen mit dem Original überein. Beim ersten Versuch bestätigt.',
   'lock.identity': 'Gleiches Gesicht, gleiche Haare und Hautfarbe', 'lock.body': 'Körperform unverändert', 'lock.garment': 'Kleidung entspricht Ihren Teilen', 'lock.background': 'Hintergrund erhalten',
   'lock.metrics': 'Gemessene Ähnlichkeit', 'lock.headSsim': 'Gesichtsstruktur', 'lock.headHist': 'Hauttonabweichung', 'lock.headPhash': 'Gesichts-Hash-Abstand', 'lock.bgSsim': 'Hintergrund', 'lock.rawDrift': 'Vor dem Zurücksetzen geschützter Bereiche stimmte die rohe Modellausgabe zu {v} mit dem Gesicht überein.',
   'lock.attempts': '{n} Versuche', 'lock.attemptPassed': 'Alle Prüfungen bestanden.', 'lock.attemptFailed': 'Prüfung nicht bestanden.',

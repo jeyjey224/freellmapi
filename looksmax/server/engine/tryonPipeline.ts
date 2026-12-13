@@ -175,6 +175,7 @@ export async function runHairPreview(args: { ai: AiGateway; base: Buffer; face: 
       })).data;
     } catch (e) {
       if (e instanceof AiError && ['rate_limited', 'budget_exceeded', 'not_configured'].includes(e.code)) throw e;
+      console.warn('[hair-preview] identity verdict unavailable:', e instanceof AiError ? `${e.code}: ${e.message}` : String(e));
     }
     const idOk = similarity.passed && (verdict?.identityPreserved.ok ?? false);
     const ok = idOk && (verdict?.styleMatches.ok ?? false);

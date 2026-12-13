@@ -38,4 +38,6 @@ export const core = {
   'err.network': 'The server could not be reached.', 'err.rate': 'Slow down a little and try again in a moment.', 'err.session': 'Your session has ended. Please sign in again.', 'err.notConfigured': 'AI is not configured for this feature. Open Status to see exactly what is missing.',
   'notconf.title': 'AI is not configured', 'notconf.body': 'This feature needs a model that is not set up on this server. Nothing is simulated.', 'notconf.cta': 'See what is missing',
   'footer.privacy': 'Photos are encrypted at rest. Estimates, not diagnoses. Adults only.',
+  'offline.title': 'You are offline', 'offline.body': 'The app itself is kept on this device, but your photos and plans stay on the server. Reconnect and try again.',
+  'kbd.title': 'Keyboard shortcuts', 'kbd.goto': 'To jump to a page, press g and then the letter.', 'kbd.help': 'Show this list', 'kbd.esc': 'Close a dialog',
 } as const;
