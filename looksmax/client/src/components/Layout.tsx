@@ -4,6 +4,7 @@ import { useApp } from '../lib/app';
 import { useLocale, useT, type Key } from '../lib/i18n';
 import { cx, Dialog } from './ui';
 import { Icon, Mark } from './icons';
+import { ShortcutsDialog, useShortcuts } from './Shortcuts';
 
 type Item = { to: string; key: Key; icon: Parameters<typeof Icon>[0]['name'] };
 const DESKTOP: Item[] = [
@@ -42,6 +43,7 @@ export function Shell() {
   const loc = useLocation();
   const nav = useNavigate();
   const [more, setMore] = useState(false);
+  const keys = useShortcuts();
   const locale = useLocale();
   return (
     <>
@@ -76,6 +78,7 @@ export function Shell() {
       </main>
       <footer className="border-t hair px-5 py-8 pb-28 text-center text-[12.5px] text-mute md:pb-10">
         <p>{t('footer.privacy')}</p>
+        <button type="button" onClick={() => keys.setOpen(true)} className="mt-3 hidden bg-transparent p-0 font-mono text-[11px] tracking-[0.14em] text-mute underline decoration-line2 underline-offset-4 hover:text-bone lg:inline">{t('kbd.title')} <span aria-hidden>?</span></button>
       </footer>
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t hair bg-ink/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
         {MOBILE.map((i) => (
@@ -85,6 +88,7 @@ export function Shell() {
         ))}
         <button onClick={() => setMore(true)} className="flex flex-col items-center gap-1 py-2.5 text-[11px] text-mute" aria-haspopup="dialog"><Icon name="more" />{t('nav.more')}</button>
       </nav>
+      <ShortcutsDialog open={keys.open} onClose={() => keys.setOpen(false)} />
       <Dialog open={more} onClose={() => setMore(false)} title={t('nav.more')}>
         <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
           {MORE.map((i) => (

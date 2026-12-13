@@ -96,6 +96,7 @@ Three tiers, assigned conservatively. "Verified" means an automated test in this
 | Safety filters (9) | Hardmaxx items are kept to evidence-aware, professionally supervised options on the long horizon; DIY surgery, injections, unlicensed drugs, DIY orthodontics, unsafe fasting, ethnicity inference and demeaning words are filtered from model output; prompt-injection hygiene on user text; per-user per-minute rate and daily AI budget |
 | Progress (3.9) | Check-ins with comparability assessment and server-side aligned crops, before/after slider and side by side, metric charts, habit streaks, completed-recommendation tracking, future dates refused |
 | Status page (2, 3.10) | Live capability probe and per-feature gating, including the honest "not configured" instance (e2e runs one) |
+| Keyboard and offline shell | `?` lists the shortcuts and `g` then a letter jumps to any page (never while typing or behind a dialog); the service worker caches the shell and hashed assets and never `/api` (asserted from the cache contents), and a dead network shows an explicit offline screen with automatic retry instead of a sign-in form |
 | Product shell | English and German (missing-key runtime warning, zero raw keys in the audit), responsive from 390 px, 44 px touch targets (asserted), reduced-motion respected, installable PWA manifest, helmet CSP |
 
 ### 2. Implemented, verified only against the scripted mock AI
@@ -117,7 +118,7 @@ The code path is complete end to end and the wire formats match the documented p
 
 - **A real provider.** Set the variables above. With FreeLLMAPI alone, image editing (try-on, hair previews) is unavailable by design of that gateway.
 - **Real faces.** The landmark model ran on synthetic faces only; identity-lock thresholds (`shared/lock.ts`) were tuned on synthetic images and should be re-tuned on real photographs, especially profile and 45-degree views.
-- **Not built:** password reset and e-mail verification (no mail infrastructure), multi-factor authentication, keyboard shortcuts, an offline write queue.
+- **Not built:** password reset and e-mail verification (no mail infrastructure), multi-factor authentication, an offline write queue.
 
 ## How it works
 
@@ -160,7 +161,7 @@ Mapped to SPEC section 9 and 3.1.
 npm run typecheck      # server, client, e2e: strict, no errors
 npm test               # 54 tests in 4 files
 npm run build
-npm run test:e2e       # 27 Playwright tests
+npm run test:e2e       # 29 Playwright tests
 ```
 
 Browsers: the e2e suite uses Playwright's Chromium. Where the bundled build is not installed it falls back to any Chromium found under `PLAYWRIGHT_BROWSERS_PATH`, `/opt/pw-browsers` or `~/.cache/ms-playwright`, or to `CHROMIUM_PATH`; on a normal machine run `npx playwright install chromium` once.
@@ -171,7 +172,7 @@ Browsers: the e2e suite uses Playwright's Chromium. Where the bundled build is n
 | `test/ai-gateway.test.ts` (10) | Structured-output repair and typed failure, content-hash cache, sample aggregation, daily budget, "not configured" instead of fake output, Gemini adapter against its REST shape, capability probe, safety filters, distress detection, prompt-injection hygiene |
 | `test/geometry.test.ts` (6) | Landmark geometry, roll compensation, ensemble median and uncertainty, noise-aware deltas, comparability flags |
 | `test/features.test.ts` (23) | Analysis job, roadmap safety rules, instruments and supportive mode, wardrobe cut-outs and corrections, outfit determinism, capsule gaps, try-on identity lock including drift on every attempt and recovery after one, grooming, body profile, progress, export and delete over every feature table |
-| `e2e/*.spec.ts` (27) | The full journey through the real UI (register, consent, upload, MediaPipe geometry, analysis, roadmap, grooming, wardrobe, outfit, try-on, lookbook, progress, lifestyle, style, export, delete); authorisation between users, CSRF, headers and bundle secret scan; the "not configured" instance; phone layout, touch targets and German locale; wellbeing flows |
+| `e2e/*.spec.ts` (29) | The full journey through the real UI (register, consent, upload, MediaPipe geometry, analysis, roadmap, grooming, wardrobe, outfit, try-on, lookbook, progress, lifestyle, style, export, delete); authorisation between users, CSRF, headers and bundle secret scan; the "not configured" instance; phone layout, touch targets and German locale; wellbeing flows; keyboard shortcuts and the offline shell |
 
 ## Engineering report
 
@@ -184,7 +185,7 @@ Every command below was run from the committed tree in this folder and passed.
 | `npm run typecheck` (server, client and e2e projects, all strict) | clean |
 | `npm test` (Vitest 5, real SQLite, in-process mock AI) | 54 passed in 4 files |
 | `npm run build` | succeeds; main bundle 356 kB (116 kB gzip), the face-model code is split into its own chunk |
-| `npm run test:e2e` (Playwright, production build, three servers) | 27 passed |
+| `npm run test:e2e` (Playwright, production build, three servers) | 29 passed |
 | `npm audit` and `npm audit --omit=dev` | 0 vulnerabilities each |
 | Screenshot audit: every page at 390 x 844 and 1440 x 900, English and German | clean: no horizontal overflow, clipped text, raw i18n key, console error or failed request |
 
@@ -224,8 +225,8 @@ Every command below was run from the committed tree in this folder and passed.
 3. The hardmaxx output filter is rule-based; it complements the prompt rules and can miss unusual phrasing.
 4. Garment cut-outs assume a plain background (flood fill from the border colour); busy backgrounds need manual correction of attributes.
 5. Single node by design: SQLite, in-memory rate limiter, in-process job runner (a restart fails running jobs with a clear message). No load test.
-6. No password reset, e-mail verification or multi-factor authentication; no keyboard shortcuts.
-7. The service worker caches the shell and static assets only (never `/api`); offline behaviour is not covered by a test.
+6. No password reset, e-mail verification or multi-factor authentication.
+7. Offline support is a cached shell with an explicit offline screen; there is no offline write queue. Playwright's offline emulation cannot show whether the shell came from the cache or the network, so the test asserts the cache contents instead.
 8. Only Chromium was run (MediaPipe CPU delegate); Firefox and Safari are untested.
 9. Accessibility was checked structurally (labels, roles, focus order, touch targets, reduced motion) but not with a screen reader, and contrast was judged by eye on the screenshots rather than measured for every state.
 

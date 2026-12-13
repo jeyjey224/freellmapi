@@ -39,4 +39,6 @@ export const core: Record<keyof typeof en, string> = {
   'err.network': 'Der Server ist nicht erreichbar.', 'err.rate': 'Etwas langsamer bitte und gleich nochmal versuchen.', 'err.session': 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich neu an.', 'err.notConfigured': 'Für diese Funktion ist keine KI konfiguriert. Unter Status steht genau, was fehlt.',
   'notconf.title': 'KI ist nicht konfiguriert', 'notconf.body': 'Diese Funktion braucht ein Modell, das auf diesem Server nicht eingerichtet ist. Es wird nichts simuliert.', 'notconf.cta': 'Fehlendes anzeigen',
   'footer.privacy': 'Fotos werden verschlüsselt gespeichert. Schätzungen, keine Diagnosen. Nur für Erwachsene.',
+  'offline.title': 'Sie sind offline', 'offline.body': 'Die App selbst liegt auf diesem Gerät, Ihre Fotos und Pläne bleiben aber auf dem Server. Bitte stellen Sie die Verbindung wieder her und versuchen Sie es erneut.',
+  'kbd.title': 'Tastenkürzel', 'kbd.goto': 'Um zu einer Seite zu springen, drücken Sie g und dann den Buchstaben.', 'kbd.help': 'Diese Liste anzeigen', 'kbd.esc': 'Dialog schließen',
 };
