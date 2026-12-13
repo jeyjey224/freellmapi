@@ -1,0 +1,12 @@
+export const progress = {
+  'prog.title1': 'Progress,', 'prog.title2': 'on the record', 'prog.lead': 'Weekly check-ins with aligned photos, so a change you see is a change that happened, not a different angle or a different lamp.',
+  'prog.supportive': 'Supportive mode is on. Weight and score trends are hidden; you can still log photos, sleep, movement and mood.', 'prog.noWeight': 'Weight tracking is switched off while supportive mode is on.',
+  'prog.streak': 'Weekly streak', 'prog.weeks': 'weeks', 'prog.longest': 'Longest: {n}', 'prog.checkins': 'Check-ins', 'prog.weeksLogged': '{n} different weeks', 'prog.adherence': 'Roadmap done', 'prog.noRoadmap': 'No roadmap yet.',
+  'prog.new': 'This week', 'prog.newAside': 'A photo is optional; a few numbers are enough', 'prog.photo': 'Check-in photo', 'prog.photoHint': 'Same spot, same light, neutral face. Chiaro aligns the eyes for you.',
+  'prog.f.sleepHours': 'Average sleep (hours)', 'prog.f.workouts': 'Workouts this week', 'prog.f.skincareDays': 'Skincare days (of 7)', 'prog.f.weightKg': 'Weight (kg, optional)', 'prog.f.mood': 'Mood (1 low, 5 high)', 'prog.f.energy': 'Energy (1 low, 5 high)', 'prog.f.note': 'Note to future you',
+  'prog.save': 'Save check-in', 'prog.saved': 'Check-in saved.', 'prog.removed': 'Entry removed.',
+  'prog.compare': 'Before and after', 'prog.days': '{n} days apart', 'prog.comparable': 'Comparable, {n}/100', 'prog.notComparable': 'Weak comparison, {n}/100', 'prog.cmpOk': 'Angle, light and distance are close enough that differences you see are likely real.', 'prog.cmpCaution': 'These photos differ in angle, light or distance. Treat what you see with caution.', 'prog.noise': 'Differences about as large as normal photo-to-photo noise are not reported as change.',
+  'prog.timeline': 'Timeline', 'prog.pickTwo': 'Tap two photos to compare', 'prog.pickSecond': 'Tap one more photo', 'prog.select': 'Select the photo from {d} for comparison', 'prog.noPhoto': 'Numbers only', 'prog.lowComparability': 'Hard to compare with others', 'prog.empty': 'Nothing logged yet', 'prog.emptyBody': 'Your first check-in becomes the baseline everything else is compared with.',
+  'prog.trends': 'Trends', 'prog.trendsAside': 'Your own numbers only', 'prog.overall': 'Overall impression (estimate)',
+  'prog.s.sleepHours': 'Sleep (h)', 'prog.s.workouts': 'Workouts', 'prog.s.skincareDays': 'Skincare days', 'prog.s.weightKg': 'Weight (kg)', 'prog.s.mood': 'Mood', 'prog.s.energy': 'Energy',
+} as const;
