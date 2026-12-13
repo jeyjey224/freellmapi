@@ -121,4 +121,6 @@ export interface RoadmapItemView extends RoadmapItemAi {
   status: 'todo' | 'doing' | 'done';
   priority: number;
   updatedAt: string;
+  /** Added by the user from a lifestyle recommendation: nobody estimated cost, effort or impact, so none is shown. */
+  unrated?: boolean;
 }

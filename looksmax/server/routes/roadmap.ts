@@ -121,7 +121,9 @@ export function roadmapRoutes(ctx: Ctx): Router {
     const gen = (ctx.db.prepare('SELECT MAX(generation) g FROM roadmap_items WHERE user_id=?').get(req.user!.id) as { g: number | null }).g ?? 1;
     const item: RoadmapItemAi = { title: rec.title, horizon: 'short', category: rec.roadmapCategory, what: rec.title, why: rec.why, how: rec.how, difficulty: 2, costMin: 0, costMax: 20, currency: 'EUR', impact: { score: 5, low: 3, high: 7 }, timeToEffect: '4-8 weeks', evidenceLevel: rec.evidenceLevel, safety: [], hardmaxx: false, requiresSpecialist: false, linkedFeature: null };
     const id = randomUUID();
-    ctx.db.prepare('INSERT INTO roadmap_items(id,user_id,analysis_id,horizon,priority,status,item_json,generation,created_at,updated_at) VALUES (?,?,NULL,?,?,?,?,?,?,?)').run(id, req.user!.id, item.horizon, priorityOf(item), 'todo', JSON.stringify(item), gen, now(), now());
+    // The numbers above only satisfy the item shape and give the list a neutral position. Nobody estimated this item, so it is stored as
+    // unrated and the UI and the printable export show "not rated" instead of a cost, effort or impact that would look like an assessment.
+    ctx.db.prepare('INSERT INTO roadmap_items(id,user_id,analysis_id,horizon,priority,status,item_json,generation,created_at,updated_at) VALUES (?,?,NULL,?,?,?,?,?,?,?)').run(id, req.user!.id, item.horizon, priorityOf(item), 'todo', JSON.stringify({ ...item, unrated: true }), gen, now(), now());
     res.status(201).json({ id });
   });
 
@@ -129,7 +131,7 @@ export function roadmapRoutes(ctx: Ctx): Router {
     const l = list(req.user!.id);
     const items = visible(l.items, req.user!.supportive);
     const H = { immediate: 'Immediate', short: 'Short-term', long: 'Long-term' } as const;
-    const body = (['immediate', 'short', 'long'] as const).map((h) => `<h2>${H[h]}</h2>${items.filter((i) => i.horizon === h).map((i) => `<article><h3>${esc(i.title)} <small>[${esc(i.status)}]</small></h3><p><b>What:</b> ${esc(i.what)}</p><p><b>Why:</b> ${esc(i.why)}</p><ol>${i.how.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><p class="m">Difficulty ${i.difficulty}/5 · ${i.costMin}-${i.costMax} ${esc(i.currency)} · impact ${i.impact.score}/10 (${i.impact.low}-${i.impact.high}) · evidence: ${esc(i.evidenceLevel)} · ${esc(i.timeToEffect)}</p>${i.safety.length ? `<p class="s">Safety: ${i.safety.map(esc).join(' ')}</p>` : ''}</article>`).join('')}`).join('');
+    const body = (['immediate', 'short', 'long'] as const).map((h) => `<h2>${H[h]}</h2>${items.filter((i) => i.horizon === h).map((i) => `<article><h3>${esc(i.title)} <small>[${esc(i.status)}]</small></h3><p><b>What:</b> ${esc(i.what)}</p><p><b>Why:</b> ${esc(i.why)}</p><ol>${i.how.map((s) => `<li>${esc(s)}</li>`).join('')}</ol><p class="m">${i.unrated ? `Not rated (added from your lifestyle check) · evidence: ${esc(i.evidenceLevel)}` : `Difficulty ${i.difficulty}/5 · ${i.costMin}-${i.costMax} ${esc(i.currency)} · impact ${i.impact.score}/10 (${i.impact.low}-${i.impact.high}) · evidence: ${esc(i.evidenceLevel)} · ${esc(i.timeToEffect)}`}</p>${i.safety.length ? `<p class="s">Safety: ${i.safety.map(esc).join(' ')}</p>` : ''}</article>`).join('')}`).join('');
     res.type('html').set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'").send(`<!doctype html><html lang="${req.user!.locale}"><meta charset="utf-8"><title>Roadmap</title><style>body{font:15px/1.5 Georgia,serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#111}h1{font-size:28px}h2{border-bottom:1px solid #999;margin-top:2rem}article{break-inside:avoid;margin:1rem 0}small{color:#666}.m{color:#555;font-size:13px}.s{color:#7a3b2e;font-size:13px}</style><h1>Personal roadmap</h1><p>Photo-based estimates, not a judgement of worth. Medical options require a licensed specialist.</p>${body}</html>`);
   });
 

@@ -101,7 +101,7 @@ export function wardrobeRoutes(ctx: Ctx): Router {
     }
     const colors = cut.colors.map((c, i) => ({ hex: c.hex, name: ai?.colors[i] && Math.hypot(...(['r', 'g', 'b'] as const).map((k) => hexToRgb(ai!.colors[i]!.hex)[k] - hexToRgb(c.hex)[k]) as [number, number, number]) < 70 ? ai.colors[i]!.name : c.name, share: c.share }));
     const attrs: GarmentAttrs = {
-      subtype: ai?.subtype ?? category, colors, pattern: ai?.pattern ?? 'solid', fit: ai?.fit ?? 'regular', fabric: ai?.fabricGuess ?? '', formality: ai?.formality ?? 3, season: ai?.season ?? ['spring', 'summer', 'autumn', 'winter'], styleTags: ai?.styleTags ?? [], confidence: ai?.confidence ?? 'manual', cutout: cut.mode, source: ai ? 'ai' : 'manual', notes: ai?.notes ?? '',
+      subtype: ai?.subtype ?? category, colors, pattern: ai?.pattern ?? 'solid', fit: ai?.fit ?? 'regular', fabric: ai?.fabricGuess ?? '', formality: ai?.formality ?? 3, season: ai?.season ?? ['spring', 'summer', 'autumn', 'winter'], styleTags: ai?.styleTags ?? [], confidence: ai?.confidence ?? 'low', cutout: cut.mode, source: ai ? 'ai' : 'default', notes: ai?.notes ?? '',
     };
     const name = (ai?.name && ai.name.trim()) || `${nearestColorName(colors[0]?.hex ?? '#808080')} ${category}`.replace(/^./, (m) => m.toUpperCase());
     const id = randomUUID();

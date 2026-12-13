@@ -9,7 +9,8 @@ import { verifyPassword } from '../lib/crypto.js';
 import { asyncH, HttpError, parse } from '../lib/http.js';
 import type { PhotoRow } from '../photos/service.js';
 
-const USER_TABLES = ['consents', 'photos', 'analyses', 'roadmap_items', 'roadmap_meta', 'roadmap_status_history', 'grooming_plans', 'hair_previews', 'lifestyle_assessments', 'wardrobe_items', 'body_profiles', 'style_profiles', 'outfits', 'tryon_jobs', 'collections', 'collection_items', 'progress_entries', 'progress_metrics', 'ai_usage', 'audit_log'];
+/** Every table that holds a user's rows. A test compares this list with the schema, so a new table cannot be forgotten. */
+export const USER_TABLES = ['consents', 'photos', 'analyses', 'roadmap_items', 'roadmap_meta', 'roadmap_status_history', 'grooming_plans', 'hair_previews', 'lifestyle_assessments', 'wardrobe_items', 'body_profiles', 'style_profiles', 'outfits', 'tryon_jobs', 'collections', 'collection_items', 'progress_entries', 'progress_metrics', 'ai_usage', 'ai_jobs', 'ai_cache', 'audit_log'];
 const OMIT = new Set(['blob_ref', 'thumb_ref', 'content_hash']);
 
 export function accountRoutes(ctx: Ctx): Router {
@@ -18,13 +19,15 @@ export function accountRoutes(ctx: Ctx): Router {
 
   r.get('/export', asyncH(async (req, res) => {
     const uid = req.user!.id;
-    const wait = ctx.limiters.account.take(`export:${uid}`);
+    const wait = ctx.limiters.export.take(`export:${uid}`);
     if (wait) throw new HttpError(429, 'rate_limited', 'Please wait before exporting again.');
     const data: Record<string, unknown> = { exportedAt: now(), format: 'chiaro-export-v1', user: ctx.db.prepare('SELECT id,email,display_name,locale,adult_attested_at,supportive_mode,created_at FROM users WHERE id=?').get(uid) };
     for (const t of USER_TABLES) {
       const rows = ctx.db.prepare(`SELECT * FROM ${t} WHERE user_id = ?`).all(uid) as Record<string, unknown>[];
       data[t] = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => !OMIT.has(k))));
     }
+    // Sessions are exported without their id and CSRF token: a leaked export must not be a login.
+    data.sessions = ctx.db.prepare('SELECT created_at, expires_at, last_seen_at, ip, user_agent FROM sessions WHERE user_id = ?').all(uid);
     const photos = ctx.db.prepare('SELECT * FROM photos WHERE user_id=?').all(uid) as PhotoRow[];
     audit(ctx.db, uid, 'export', { photos: photos.length }, req.ip);
     res.set({ 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="chiaro-export.zip"', 'cache-control': 'no-store' });
@@ -49,14 +52,18 @@ export function accountRoutes(ctx: Ctx): Router {
   r.post('/delete', asyncH(async (req, res) => {
     const body = parse(z.object({ password: z.string().max(200), confirm: z.literal('DELETE') }), req.body);
     const uid = req.user!.id;
-    const wait = ctx.limiters.account.take(`del:${uid}`);
+    const wait = ctx.limiters.reauth.take(`del:${uid}`);
     if (wait) throw new HttpError(429, 'rate_limited', 'Too many attempts. Try again later.');
     const row = ctx.db.prepare('SELECT password_hash FROM users WHERE id=?').get(uid) as { password_hash: string };
     if (!(await verifyPassword(body.password, row.password_hash))) throw new HttpError(403, 'bad_credentials', 'Password is incorrect.');
     const files = ctx.photos.removeAllBlobs(uid);
     ctx.db.transaction(() => {
       ctx.db.prepare('DELETE FROM users WHERE id=?').run(uid); // FK cascade removes every owned row
-      audit(ctx.db, null, 'account_deleted', { photosRemoved: files }, req.ip);
+      // audit_log has no foreign key on purpose (it also records failed logins for unknown emails), so the
+      // cascade does not reach it. Remove this user's entries (user id, IP, wellbeing reasons) explicitly.
+      const trail = ctx.db.prepare('DELETE FROM audit_log WHERE user_id = ?').run(uid).changes;
+      // What remains is an anonymous event: no user id, no IP address, only counts.
+      audit(ctx.db, null, 'account_deleted', { photosRemoved: files, auditEntriesRemoved: trail });
     })();
     ctx.blobs.forget(uid);
     clearSessionCookie(ctx, res);

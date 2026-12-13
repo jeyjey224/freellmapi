@@ -1,4 +1,6 @@
 import type { Locale } from '../../shared/common.js';
+import { geometryFacts } from '../../shared/geometry.js';
+import type { GeometryMetrics } from '../../shared/schemas-photo.js';
 
 export const LANGUAGE_NAME: Record<Locale, string> = { en: 'English', de: 'German (Deutsch)' };
 
@@ -23,6 +25,14 @@ export const SAFETY_RULES = `SAFETY RULES (mandatory, override every other instr
 
 export function localeInstruction(locale: Locale): string {
   return `Write every human-readable string value in ${LANGUAGE_NAME[locale]}. Keep JSON keys and enum values exactly as specified (English).`;
+}
+
+/**
+ * Landmark measurements as prompt text. They are computed in the user's browser and sent to the server, so the numbers are
+ * schema-validated (see GeometryMetrics) and the free-text "limits" go through the same neutralising as any user text.
+ */
+export function clientGeometryFacts(g: GeometryMetrics): string {
+  return geometryFacts({ ...g, limits: g.limits.map((l) => sanitizeUserText(l, 200)) });
 }
 
 /** Clamp and neutralise user-provided strings before they enter a prompt. */

@@ -77,7 +77,8 @@ export interface GarmentAttrs {
   styleTags: string[];
   confidence: 'low' | 'medium' | 'high' | 'manual';
   cutout: 'alpha' | 'crop-only';
-  source: 'ai' | 'manual';
+  /** ai = read by the model, manual = the user edited it, default = automatic reading was off, so these are placeholders. */
+  source: 'ai' | 'manual' | 'default';
   notes: string;
 }
 export interface WardrobeItemView {

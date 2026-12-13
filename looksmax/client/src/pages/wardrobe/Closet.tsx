@@ -79,7 +79,7 @@ function EditDialog({ item, onClose, onSaved }: { item: WardrobeItemView | null;
   return (
     <Dialog open={Boolean(item)} onClose={onClose} title={t('ward.edit')} wide>
       <div className="grid gap-8 md:grid-cols-[260px_1fr]">
-        <div><Cutout item={d} /><p className="mt-3 text-[12.5px] text-mute">{a.source === 'ai' ? t('ward.readByAi', { c: a.confidence }) : t('ward.manual')}</p></div>
+        <div><Cutout item={d} /><p className="mt-3 text-[12.5px] text-mute">{a.source === 'ai' ? t('ward.readByAi', { c: a.confidence }) : a.source === 'default' ? t('ward.default') : t('ward.manual')}</p></div>
         <div>
           <ErrorNote error={err} />
           <div className="grid gap-x-5 md:grid-cols-2">

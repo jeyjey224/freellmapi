@@ -6,13 +6,13 @@ import { authenticate, requireAdult, requireAuth } from '../auth/sessions.js';
 import type { Ctx } from '../context.js';
 import { now } from '../db.js';
 import { aggregateFeatures, compareFeatures, overall, rankFeatures } from '../engine/aggregate.js';
-import { systemPrompt, userData } from '../ai/prompts.js';
+import { clientGeometryFacts, systemPrompt, userData } from '../ai/prompts.js';
 import { redact } from '../ai/safety.js';
 import type { ImageInput } from '../ai/types.js';
 import { asyncH, HttpError, j, parse } from '../lib/http.js';
+import { screenText } from '../lib/wellbeing.js';
 import { assessPair } from '../photos/quality.js';
 import { requireConsent } from './consent.js';
-import { geometryFacts } from '../../shared/geometry.js';
 import type { Comparability, Locale } from '../../shared/common.js';
 import { FEATURE_KEYS, FaceAnalysisAi, type FeatureKey, type StoredAnalysis, type StoredFeature } from '../../shared/schemas-analysis.js';
 import type { GeometryMetrics } from '../../shared/schemas-photo.js';
@@ -79,6 +79,8 @@ export function analysisRoutes(ctx: Ctx): Router {
   r.post('/', requireAdult, requireConsent(ctx, 'biometric', 'ai_transfer'), asyncH(async (req, res) => {
     const b = parse(Body, req.body);
     const u = req.user!;
+    // A note that shows distress switches the account to supportive mode before anything is analysed (SPEC 9.3).
+    const distress = screenText(ctx, u, b.notes, req.ip);
     const ai0 = ctx.ai.scoped(u.id);
     if (!ai0.isConfigured('vision')) throw new HttpError(503, 'not_configured', 'AI is not configured: face analysis needs a vision model. See the Status page for the exact environment variables.');
     const front = ctx.photos.row(u.id, b.frontPhotoId);
@@ -96,7 +98,7 @@ export function analysisRoutes(ctx: Ctx): Router {
       if (side) { images.push(await ctx.photos.forAi(u.id, side.id, 'SIDE PROFILE view')); views.push('side profile'); }
       if (quarter) { images.push(await ctx.photos.forAi(u.id, quarter.id, 'THREE-QUARTER (about 45 degree) view')); views.push('three-quarter'); }
       const geometry = j<GeometryMetrics | null>(front.geometry_json, null);
-      const facts = geometry ? `MEASURED FACTS (computed deterministically from face landmarks in the user's browser; they are measurements, not opinions). Reconcile them with what you see: if a fact disagrees with the image, say so in the evidence, and prefer the measurement for symmetry and proportions unless head tilt, rotation or expression explains the gap.\n${geometryFacts(geometry)}` : 'No landmark measurements are available for this photo set; rely on visible evidence only and say so in the limitations.';
+      const facts = geometry ? `CLIENT-REPORTED MEASUREMENTS (a face-landmark model ran in the user's browser and sent these numbers; the server cannot verify them, so they are a hint and not ground truth). Reconcile them with what you see: if a number clearly contradicts the image, say so in the evidence and trust the image; otherwise prefer the numbers for symmetry and proportions unless head tilt, rotation or expression explains the gap.\n${clientGeometryFacts(geometry)}` : 'No landmark measurements are available for this photo set; rely on visible evidence only and say so in the limitations.';
       const prompt = `Analyse this adult's face from the supplied photos. Views supplied: ${views.join(', ')}.
 Return one entry for EACH of these 14 feature keys (exact keys), assessing:
 ${FEATURE_KEYS.map((k) => `- ${k}: ${FEATURE_BRIEF[k]}`).join('\n')}
@@ -141,7 +143,7 @@ ${b.notes ? userData('user_note', b.notes) : ''}`;
       audit(ctx.db, u.id, 'analysis', { id, version, samples: result.samples.length }, req.ip);
       return { analysisId: id };
     });
-    res.status(202).json({ jobId });
+    res.status(202).json({ jobId, distress: distress.distress, resources: distress.resources });
   }));
 
   return r;

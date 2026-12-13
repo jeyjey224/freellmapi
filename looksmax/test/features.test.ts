@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EvidenceLevel } from '../shared/common.js';
 import { INSTRUMENTS } from '../shared/instruments.js';
 import { makeCutout } from '../server/engine/cutout.js';
 import { enforceItemRules } from '../server/routes/roadmap.js';
@@ -32,7 +33,7 @@ describe('analysis and roadmap against the mock provider', () => {
     const an = latest.json.analysis;
     expect(an.features.length).toBeGreaterThanOrEqual(8);
     for (const f of an.features) {
-      expect(['strong', 'moderate', 'weak', 'speculative'].includes(f.evidenceLevel) || typeof f.evidenceLevel === 'string').toBe(true);
+      expect(EvidenceLevel.options, `unknown evidence level ${f.evidenceLevel}`).toContain(f.evidenceLevel);
       if (f.score != null) { expect(f.score).toBeGreaterThanOrEqual(1); expect(f.score).toBeLessThanOrEqual(10); expect(f.uncertainty).toBeGreaterThan(0); }
     }
   });
@@ -87,6 +88,17 @@ describe('lifestyle and supportive mode', () => {
     const r = await a.post('/api/lifestyle', { answers });
     expect(r.status).toBe(201);
     expect(r.json.assessment.scores.length).toBeGreaterThan(3);
+    ids.lifestyle = r.json.assessment.id;
+  });
+  it('adds a lifestyle recommendation to the roadmap as "not rated", without invented cost, effort or impact', async () => {
+    const add = await a.post('/api/roadmap/from-lifestyle', { assessmentId: ids.lifestyle, index: 0 });
+    expect(add.status, JSON.stringify(add.json)).toBe(201);
+    const items = (await a.get('/api/roadmap')).json.items as { id: string; unrated?: boolean }[];
+    const mine = items.find((i) => i.id === add.json.id);
+    expect(mine?.unrated, 'the item is flagged as not rated').toBe(true);
+    expect(items.filter((i) => i.id !== add.json.id).every((i) => !i.unrated), 'AI-generated items stay rated').toBe(true);
+    const html = (await a.req('GET', '/api/roadmap/export.html', undefined, { raw: true })).buf!.toString('utf8');
+    expect(html).toContain('Not rated');
   });
   it('hides numeric scores once supportive mode is on', async () => {
     const t = await a.post('/api/lifestyle/supportive', { enabled: true });
@@ -97,6 +109,24 @@ describe('lifestyle and supportive mode', () => {
     for (const f of an.features) expect(f.score).toBeNull();
     const road = await a.get('/api/roadmap');
     expect(road.json.items.some((i: { hardmaxx: boolean }) => i.hardmaxx)).toBe(false);
+    await a.post('/api/lifestyle/supportive', { enabled: false });
+  });
+  it('does not leak score changes through the progress endpoint while supportive mode is on', async () => {
+    const up = await a.upload(await portrait(8), { kind: 'face', pose: 'front' });
+    expect(up.status, JSON.stringify(up.json)).toBe(201);
+    const run = await a.post('/api/analysis', { frontPhotoId: up.json.photo.id });
+    expect(run.status).toBe(202);
+    expect((await a.waitJob(run.json.jobId)).status).toBe('done');
+    const normal = (await a.get('/api/progress')).json;
+    expect(normal.supportive).toBe(false);
+    expect(normal.analyses.at(-1).comparison, 'a second analysis carries a comparison with the first').toBeTruthy();
+    await a.post('/api/lifestyle/supportive', { enabled: true });
+    const hidden = (await a.get('/api/progress')).json;
+    expect(hidden.supportive).toBe(true);
+    for (const an of hidden.analyses) {
+      expect(an.overall).toBeNull();
+      expect(an.comparison).toBeNull();
+    }
     await a.post('/api/lifestyle/supportive', { enabled: false });
   });
   it('switches to supportive mode when a check-in note shows distress, and answers with crisis resources', async () => {
@@ -191,6 +221,21 @@ describe('wardrobe, outfits and gaps', () => {
     expect(foreign.status).toBe(404);
     const lb = await a.get('/api/style/lookbook');
     expect(lb.json.outfits).toHaveLength(1);
+  });
+
+  it('stores a saved stylist note whole, and refuses one that is too long instead of cutting the JSON in half', async () => {
+    const g = await a.post('/api/style/outfits/generate', { season: 'autumn' });
+    const ids2 = g.json.outfits[1]?.itemIds ?? g.json.outfits[0].itemIds;
+    const critique = { verdict: 'Balanced and calm', why: 'Dark trousers anchor the lighter top.', proportionTips: ['Tuck the shirt for a longer leg line.'], fitFlags: [], colourNotes: 'Navy and charcoal sit close in value.', index: 3 };
+    const saved = await a.post('/api/style/outfits', { itemIds: ids2, name: 'With note', critique });
+    expect(saved.status, JSON.stringify(saved.json)).toBe(201);
+    const row = h.db.prepare('SELECT critique_json FROM outfits WHERE id=?').get(saved.json.outfit.id) as { critique_json: string };
+    const parsed = JSON.parse(row.critique_json);
+    expect(parsed.verdict).toBe(critique.verdict);
+    expect(parsed.proportionTips).toEqual(critique.proportionTips);
+    expect(parsed.index, 'unknown keys are not stored').toBeUndefined();
+    const tooLong = await a.post('/api/style/outfits', { itemIds: ids2, critique: { ...critique, why: 'x'.repeat(5000) } });
+    expect(tooLong.status).toBe(400);
   });
 
   it('computes capsule gaps with an "outfits unlocked" number from re-running the engine', async () => {
@@ -307,13 +352,26 @@ describe('progress tracking', () => {
   });
 
   it('compares two check-ins fairly and flags non-comparable pairs', async () => {
-    const up = await a.upload(await portrait(6, 'left-profile'), { kind: 'progress', pose: 'front' });
-    if (up.status !== 201) return; // the quality gate may legitimately refuse a profile as front view
-    const e2 = await a.post('/api/progress/entries', { photoId: up.json.photo.id, date: '2026-01-01' });
-    const list = (await a.get('/api/progress')).json.entries;
-    const c = await a.get(`/api/progress/compare?a=${list[0].id}&b=${e2.json.entry.id}`);
-    expect(c.status).toBe(200);
-    expect(typeof c.json.pair.comparable).toBe('boolean');
+    const front2 = await a.upload(await portrait(7), { kind: 'progress', pose: 'front' });
+    expect(front2.status, JSON.stringify(front2.json)).toBe(201);
+    const side = await a.upload(await portrait(6, 'left-profile'), { kind: 'progress', pose: 'left-profile' });
+    expect(side.status, JSON.stringify(side.json)).toBe(201);
+    const e2 = await a.post('/api/progress/entries', { photoId: front2.json.photo.id, date: '2026-01-01' });
+    const e3 = await a.post('/api/progress/entries', { photoId: side.json.photo.id, date: '2026-01-02' });
+    expect(e2.status, JSON.stringify(e2.json)).toBe(201);
+    expect(e3.status, JSON.stringify(e3.json)).toBe(201);
+    const first = (await a.get('/api/progress')).json.entries.find((x: { note?: string }) => x.note === 'week 1');
+    expect(first, 'the check-in from the previous test').toBeTruthy();
+
+    const same = await a.get(`/api/progress/compare?a=${first.id}&b=${e2.json.entry.id}`);
+    expect(same.status).toBe(200);
+    expect(same.json.pair.comparable, JSON.stringify(same.json.pair)).toBe(true);
+
+    const turned = await a.get(`/api/progress/compare?a=${first.id}&b=${e3.json.entry.id}`);
+    expect(turned.status).toBe(200);
+    expect(turned.json.pair.comparable).toBe(false);
+    expect(turned.json.pair.reasons.join(' ')).toMatch(/Head turn differs/);
+    expect(turned.json.pair.score).toBeLessThan(same.json.pair.score);
   });
 });
 

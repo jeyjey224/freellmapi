@@ -1,6 +1,6 @@
 import type { Config } from '../../config.js';
 import { AiError, type ChatRequest, type ImageEditRequest, type ImageResult, type Provider } from '../types.js';
-import { aiFetch, dataUrl, parseDataUrl, raiseForStatus } from './http.js';
+import { aiFetch, dataUrl, isLocalHost, parseDataUrl, raiseForStatus } from './http.js';
 
 type FormatMode = 'json_schema' | 'json_object' | 'none';
 
@@ -30,7 +30,7 @@ export class OpenAiCompatibleProvider implements Provider {
 
   private remoteWithoutKey(): boolean {
     if (this.mock || this.cfg.apiKey) return false;
-    return !/^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(this.host);
+    return !isLocalHost(this.host);
   }
 
   isConfigured(kind: 'vision' | 'text' | 'imageEdit' | 'imageGenerate'): boolean {

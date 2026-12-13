@@ -39,9 +39,17 @@ export function createApp(cfg: Config, opts: { db?: Db; provider?: Provider } = 
     db,
     blobs,
     ai,
-    photos: new PhotoService(db, blobs),
+    photos: new PhotoService(db, blobs, cfg.limits),
     jobs: new JobRunner(db),
-    limiters: { login: new RateLimiter(cfg.rate.authMax, cfg.rate.authWindowMs), register: new RateLimiter(cfg.rate.authMax, cfg.rate.authWindowMs), account: new RateLimiter(120, 60_000) },
+    limiters: {
+      login: new RateLimiter(cfg.rate.authMax, cfg.rate.authWindowMs),
+      loginEmail: new RateLimiter(cfg.rate.authMax * 5, cfg.rate.authWindowMs),
+      register: new RateLimiter(cfg.rate.authMax, cfg.rate.authWindowMs),
+      reauth: new RateLimiter(cfg.rate.authMax, cfg.rate.authWindowMs),
+      export: new RateLimiter(6, 10 * 60_000),
+      status: new RateLimiter(10, 10 * 60_000),
+      account: new RateLimiter(120, 60_000),
+    },
   };
 
   const app = express();

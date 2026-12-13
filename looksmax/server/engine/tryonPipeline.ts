@@ -1,7 +1,8 @@
 import sharp from 'sharp';
 import type { AiGateway, ImageInput } from '../ai/types.js';
 import { AiError } from '../ai/types.js';
-import { systemPrompt } from '../ai/prompts.js';
+import { systemPrompt, userData } from '../ai/prompts.js';
+import { redact } from '../ai/safety.js';
 import type { Locale, NormBox } from '../../shared/common.js';
 import { PersonLayout } from '../../shared/schemas-photo.js';
 import { HairVerdictAi, TryOnVerdictAi } from '../../shared/schemas-style.js';
@@ -20,7 +21,7 @@ export const IDENTITY_RULES = `PRESERVE EXACTLY: the person's face, facial featu
 NEVER slim, bulk, reshape, retouch, smooth skin, de-age, beautify, change expression, or alter the body in any way. Do not add accessories that were not requested.`;
 
 export function tryOnPrompt(garments: Garment[], retryHint?: string): string {
-  return `Edit the FIRST image (a full-body photo of a real person). Dress the person in the garments shown in the following reference images, in this order: ${garments.map((g, i) => `Garment ${i + 1} (${g.category}): ${g.name}`).join('; ')}.
+  return `Edit the FIRST image (a full-body photo of a real person). Dress the person in the garments shown in the following reference images, in this order: ${garments.map((g, i) => `Garment ${i + 1} (${g.category}): ${userData('garment', g.name, 60)}`).join('; ')}.
 Use each garment EXACTLY as shown: same colour, pattern, cut, fabric look and details. Replace only the clothing of the matching categories; leave every other item of clothing as it is.
 ${IDENTITY_RULES}
 The result must be a single photorealistic photo that looks like the same person, in the same place, simply wearing these garments.${retryHint ? `\nA previous attempt failed verification: ${retryHint} Fix exactly that.` : ''}`;
@@ -117,7 +118,7 @@ export async function runTryOn(args: {
     const afterInput: ImageInput = { data: await sharp(finalJpeg).resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(), mime: 'image/jpeg' };
     let verdict: TryOnVerdictAi | null = null;
     try {
-      verdict = await verify(ai, baseInput, afterInput, garments, locale);
+      verdict = redact(await verify(ai, baseInput, afterInput, garments, locale)).value;
     } catch (e) {
       if (e instanceof AiError && ['rate_limited', 'budget_exceeded', 'not_configured'].includes(e.code)) throw e;
     }
@@ -167,12 +168,12 @@ export async function runHairPreview(args: { ai: AiGateway; base: Buffer; face: 
     const similarity = await measureSimilarity(base, finalJpeg, spec, raw.data);
     let verdict: HairVerdictAi | null = null;
     try {
-      verdict = (await ai.vision({
+      verdict = redact((await ai.vision({
         system: systemPrompt('You are a strict verification inspector comparing a BEFORE and AFTER portrait. Only the hairstyle may differ.', locale),
         prompt: `Image 1 is BEFORE, image 2 is AFTER. The AFTER should show the hairstyle "${args.styleName}" and nothing else changed. Judge identityPreserved (same face, skin, brows, expression) and styleMatches. Give ok, confidence 0-1 and a one-sentence reason.`,
         images: [baseInput, { data: await sharp(finalJpeg).resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(), mime: 'image/jpeg' }],
         schema: HairVerdictAi, schemaName: 'hair_verdict', locale, samples: 1, temperature: 0, noCache: true,
-      })).data;
+      })).data).value;
     } catch (e) {
       if (e instanceof AiError && ['rate_limited', 'budget_exceeded', 'not_configured'].includes(e.code)) throw e;
       console.warn('[hair-preview] identity verdict unavailable:', e instanceof AiError ? `${e.code}: ${e.message}` : String(e));

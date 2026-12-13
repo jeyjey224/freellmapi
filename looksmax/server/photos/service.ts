@@ -52,10 +52,16 @@ export interface IngestOptions {
   maxEdge?: number;
 }
 
+export interface PhotoLimits {
+  maxPhotosPerUser: number;
+  maxBytesPerUser: number;
+}
+
 export class PhotoService {
   constructor(
     private db: Db,
     private blobs: BlobStore,
+    private limits: PhotoLimits = { maxPhotosPerUser: 1500, maxBytesPerUser: 2048 * 1024 * 1024 },
   ) {}
 
   async ingest(userId: string, input: Buffer, o: IngestOptions): Promise<PhotoRow> {
@@ -69,6 +75,12 @@ export class PhotoService {
     const contentHash = hmac(key, main); // keyed: does not leak whether someone else has the same image
     const dupe = this.db.prepare('SELECT * FROM photos WHERE user_id=? AND kind=? AND content_hash=?').get(userId, o.kind, contentHash) as PhotoRow | undefined;
     if (dupe) return dupe;
+    // Every stored image (uploads, cut-outs, previews, try-on results) passes through here, so this is the one place
+    // that enforces the per-account ceiling. It runs before anything is written to disk.
+    const used = this.db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS bytes FROM photos WHERE user_id=?').get(userId) as { n: number; bytes: number };
+    if (used.n >= this.limits.maxPhotosPerUser || used.bytes + main.length > this.limits.maxBytesPerUser) {
+      throw new HttpError(403, 'quota_exceeded', 'Your photo storage is full. Delete photos you no longer need (progress entries, wardrobe items, old previews) or ask the operator to raise MAX_PHOTOS_PER_USER / MAX_STORAGE_MB_PER_USER.', { photos: used.n, limit: this.limits.maxPhotosPerUser });
+    }
     const blobRef = this.blobs.put(userId, main);
     const thumbRef = this.blobs.put(userId, thumb);
     const id = randomUUID();

@@ -51,7 +51,13 @@ export function authRoutes(ctx: Ctx): Router {
 
   r.post('/login', asyncH(async (req, res) => {
     const body = parse(Login, req.body);
-    const wait = Math.max(ctx.limiters.login.take(`ip:${req.ip}`), ctx.limiters.login.take(`em:${body.email}`));
+    // Three budgets: per IP, per (account, IP) and a higher per-account ceiling. Counting the account together with the
+    // IP means a stranger hammering someone's email cannot lock that person out from their own device.
+    const wait = Math.max(
+      ctx.limiters.login.take(`ip:${req.ip}`),
+      ctx.limiters.login.take(`pair:${body.email}|${req.ip}`),
+      ctx.limiters.loginEmail.take(`em:${body.email}`),
+    );
     if (wait) throw new HttpError(429, 'rate_limited', `Too many sign-in attempts. Try again in ${Math.ceil(wait / 60)} min.`);
     const row = ctx.db.prepare('SELECT id, password_hash FROM users WHERE email = ?').get(body.email) as { id: string; password_hash: string } | undefined;
     const ok = await verifyPassword(body.password, row?.password_hash ?? DUMMY);
@@ -59,7 +65,7 @@ export function authRoutes(ctx: Ctx): Router {
       audit(ctx.db, row?.id ?? null, 'login_failed', {}, req.ip);
       throw new HttpError(401, 'bad_credentials', 'Email or password is incorrect.');
     }
-    ctx.limiters.login.reset(`em:${body.email}`);
+    ctx.limiters.login.reset(`pair:${body.email}|${req.ip}`);
     const s = createSession(ctx, row.id, req);
     setSessionCookie(ctx, res, s.token, s.expires);
     audit(ctx.db, row.id, 'login', {}, req.ip);
@@ -88,7 +94,7 @@ export function authRoutes(ctx: Ctx): Router {
   r.post('/password', authenticate(ctx), requireAuth, asyncH(async (req, res) => {
     const body = parse(z.object({ current: z.string().max(200), next: Password }), req.body);
     const u = req.user!;
-    const wait = ctx.limiters.account.take(`pw:${u.id}`);
+    const wait = ctx.limiters.reauth.take(`pw:${u.id}`);
     if (wait) throw new HttpError(429, 'rate_limited', 'Too many attempts. Try again later.');
     const row = ctx.db.prepare('SELECT password_hash FROM users WHERE id=?').get(u.id) as { password_hash: string };
     if (!(await verifyPassword(body.current, row.password_hash))) throw new HttpError(403, 'bad_credentials', 'Current password is incorrect.');

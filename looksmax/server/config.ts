@@ -30,6 +30,8 @@ export interface Config {
     ratePerMinute: number;
   };
   rate: { authMax: number; authWindowMs: number };
+  /** Storage ceilings per account: a safety net against one account filling the disk, far above normal use. */
+  limits: { maxPhotosPerUser: number; maxBytesPerUser: number };
 }
 
 function num(v: string | undefined, d: number): number {
@@ -94,5 +96,6 @@ export function loadConfig(): Config {
       ratePerMinute: num(process.env.AI_RATE_PER_MINUTE, 40),
     },
     rate: { authMax: num(process.env.RATE_LIMIT_AUTH_MAX, 10), authWindowMs: num(process.env.RATE_LIMIT_AUTH_WINDOW_MS, 15 * 60_000) },
+    limits: { maxPhotosPerUser: num(process.env.MAX_PHOTOS_PER_USER, 1500), maxBytesPerUser: num(process.env.MAX_STORAGE_MB_PER_USER, 2048) * 1024 * 1024 },
   };
 }

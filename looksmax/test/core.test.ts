@@ -1,9 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { strFromU8, unzipSync } from 'fflate';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate, openDb } from '../server/db.js';
 import { open, seal } from '../server/lib/crypto.js';
+import { RateLimiter } from '../server/lib/ratelimit.js';
 import { portrait } from './support/synthetic.js';
 import { Api, startHarness, type Harness } from './helpers.js';
 
@@ -92,6 +94,81 @@ describe('auth', () => {
       for (let i = 0; i < 6; i++) last = (await a.post('/api/auth/login', { email: 'rl@example.com', password: 'nope nope nope' })).status;
       expect(last).toBe(429);
     } finally { await hh.close(); }
+  });
+});
+
+describe('garment attributes without the AI', () => {
+  it('labels placeholder attributes as defaults, not as "edited by you", until the user edits them', async () => {
+    const hh = await startHarness({ provider: 'gemini-native', geminiKey: '' });
+    try {
+      const a = new Api(hh.base);
+      await a.register();
+      await a.consentAll();
+      const { garmentPhoto } = await import('./support/synthetic.js');
+      const form = new FormData();
+      form.set('category', 'shirt');
+      form.set('file', new Blob([new Uint8Array(await garmentPhoto('shirt', '#27406b'))], { type: 'image/jpeg' }), 'shirt.jpg');
+      const r = await a.req('POST', '/api/wardrobe/items', undefined, { form });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      expect(r.json.item.attrs.source).toBe('default');
+      expect(r.json.item.attrs.confidence).toBe('low');
+      const edited = await a.patch(`/api/wardrobe/items/${r.json.item.id}`, { formality: 4 });
+      expect(edited.status).toBe(200);
+      const list = await a.get('/api/wardrobe/items');
+      expect(list.json.items[0].attrs.source).toBe('manual');
+    } finally { await hh.close(); }
+  });
+});
+
+describe('rate limiter and re-authentication', () => {
+  it('limits password guesses on the endpoints that ask for the password again', async () => {
+    const hh = await startHarness({}, { RATE_LIMIT_AUTH_MAX: '3' });
+    try {
+      const a = new Api(hh.base);
+      await a.register();
+      const change: number[] = [];
+      for (let i = 0; i < 4; i++) change.push((await a.post('/api/auth/password', { current: 'wrong wrong wrong', next: 'a brand new passphrase' })).status);
+      expect(change).toEqual([403, 403, 403, 429]);
+      const del: number[] = [];
+      for (let i = 0; i < 4; i++) del.push((await a.post('/api/account/delete', { password: 'wrong wrong wrong', confirm: 'DELETE' })).status);
+      expect(del).toEqual([403, 403, 403, 429]);
+    } finally { await hh.close(); }
+  });
+  it('stops an account at its photo quota, accepts duplicates, and frees space when a photo is deleted', async () => {
+    const hh = await startHarness({}, { MAX_PHOTOS_PER_USER: '2' });
+    try {
+      const a = new Api(hh.base);
+      await a.register();
+      await a.consentAll();
+      const img1 = await portrait(1, 'front'); // the synthetic portraits carry random grain, so reuse the same bytes for the duplicate
+      const first = await a.upload(img1, { kind: 'face', pose: 'front' });
+      const second = await a.upload(await portrait(2, 'front'), { kind: 'face', pose: 'front' });
+      expect([first.status, second.status]).toEqual([201, 201]);
+      const third = await a.upload(await portrait(3, 'front'), { kind: 'face', pose: 'front' });
+      expect(third.status).toBe(403);
+      expect(third.json.error.code).toBe('quota_exceeded');
+      const again = await a.upload(img1, { kind: 'face', pose: 'front' });
+      expect(again.status, 'the very same image is not a new photo').toBe(201);
+      expect(again.json.photo.id).toBe(first.json.photo.id);
+      expect((hh.db.prepare('SELECT COUNT(*) c FROM photos').get() as { c: number }).c).toBe(2);
+      expect((await a.req('DELETE', `/api/photos/${first.json.photo.id}`)).status).toBe(200);
+      expect((await a.upload(await portrait(3, 'front'), { kind: 'face', pose: 'front' })).status).toBe(201);
+    } finally { await hh.close(); }
+  });
+  it('stays bounded under a flood of distinct keys and keeps an active key blocked', () => {
+    const rl = new RateLimiter(2, 60_000);
+    const t0 = 1_000_000;
+    rl.take('attacker', t0);
+    rl.take('attacker', t0);
+    expect(rl.take('attacker', t0)).toBeGreaterThan(0);
+    for (let i = 0; i < 40_000; i++) {
+      rl.take(`other-${i}`, t0 + 1);
+      rl.take('attacker', t0 + 1);
+    }
+    expect((rl as unknown as { hits: Map<string, number[]> }).hits.size).toBeLessThanOrEqual(20_000);
+    expect(rl.take('attacker', t0 + 2)).toBeGreaterThan(0);
+    // once the window has passed the key is free again
+    expect(rl.take('attacker', t0 + 61_000)).toBe(0);
   });
 });
 
@@ -212,12 +289,33 @@ describe('export and hard delete', () => {
     expect(zip.status).toBe(200);
     expect(zip.buf!.subarray(0, 2).toString()).toBe('PK');
     expect(zip.buf!.includes(Buffer.from('data.json'))).toBe(true);
+    // Every table that carries a user_id must be in the export (so a future table cannot be forgotten silently).
+    const files = unzipSync(new Uint8Array(zip.buf!));
+    const exported = JSON.parse(strFromU8(files['data.json']!)) as Record<string, unknown>;
+    const owned = (h.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[])
+      .map((r) => r.name)
+      .filter((n) => (h.db.prepare(`PRAGMA table_info(${n})`).all() as { name: string }[]).some((c) => c.name === 'user_id'));
+    expect(owned.length).toBeGreaterThan(15);
+    for (const t of owned) expect(Object.keys(exported), `export is missing the ${t} table`).toContain(t);
+    // Sessions are listed, but without the session id and the CSRF token.
+    const sessions = exported.sessions as Record<string, unknown>[];
+    expect(sessions.length).toBeGreaterThan(0);
+    expect(Object.keys(sessions[0]!)).not.toContain('id');
+    expect(Object.keys(sessions[0]!)).not.toContain('csrf_token');
+    expect(Object.keys(files).some((f) => f.startsWith('images/face/'))).toBe(true);
     const row = h.db.prepare('SELECT blob_ref, thumb_ref FROM photos WHERE id=?').get(up.json.photo.id) as { blob_ref: string; thumb_ref: string };
     const uid = (await a.get('/api/auth/me')).json.user.id as string;
     expect((await a.post('/api/account/delete', { password: 'wrong password!!', confirm: 'DELETE' })).status).toBe(403);
     expect((await a.post('/api/account/delete', { password, confirm: 'DELETE' })).status).toBe(200);
     expect(h.db.prepare('SELECT COUNT(*) c FROM photos WHERE user_id=?').get(uid)).toEqual({ c: 0 });
     expect(h.db.prepare('SELECT COUNT(*) c FROM users WHERE email=?').get(email)).toEqual({ c: 0 });
+    // The audit log has no foreign key, so deletion must remove this user's entries explicitly.
+    expect(h.db.prepare('SELECT COUNT(*) c FROM audit_log WHERE user_id=?').get(uid)).toEqual({ c: 0 });
+    const left = h.db.prepare("SELECT user_id, ip, detail_json FROM audit_log WHERE action='account_deleted' ORDER BY id DESC LIMIT 1").get() as { user_id: string | null; ip: string | null; detail_json: string };
+    expect(left.user_id).toBeNull();
+    expect(left.ip).toBeNull();
+    expect(left.detail_json).not.toContain(uid);
+    expect(JSON.stringify(h.db.prepare('SELECT * FROM audit_log').all())).not.toContain(uid);
     expect(() => readFileSync(h.ctx.blobs.rawPath(row.blob_ref))).toThrow();
     expect(() => readFileSync(h.ctx.blobs.rawPath(row.thumb_ref))).toThrow();
     expect((await new Api(h.base).post('/api/auth/login', { email, password })).status).toBe(401);

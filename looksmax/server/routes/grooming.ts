@@ -5,11 +5,10 @@ import { audit } from '../audit.js';
 import { authenticate, requireAdult, requireAuth } from '../auth/sessions.js';
 import type { Ctx } from '../context.js';
 import { now } from '../db.js';
-import { systemPrompt } from '../ai/prompts.js';
+import { clientGeometryFacts, systemPrompt } from '../ai/prompts.js';
 import { redact } from '../ai/safety.js';
 import { runHairPreview } from '../engine/tryonPipeline.js';
 import { asyncH, HttpError, j, parse } from '../lib/http.js';
-import { geometryFacts } from '../../shared/geometry.js';
 import type { NormBox } from '../../shared/common.js';
 import type { GeometryMetrics, PhotoPrecheck } from '../../shared/schemas-photo.js';
 import { GroomingAi, HAIR_ARCHETYPES } from '../../shared/schemas-style.js';
@@ -57,7 +56,7 @@ export function groomingRoutes(ctx: Ctx): Router {
       const quiz = ctx.db.prepare('SELECT quiz_json FROM style_profiles WHERE user_id=?').get(u.id) as { quiz_json: string } | undefined;
       const out = await ctx.ai.scoped(u.id).vision({
         system: systemPrompt('You are a grooming and skincare advisor. You describe visible hair, skin and face-shape traits, then recommend hairstyles, facial-hair styles, eyebrow grooming and a gentle skincare routine. You never recommend prescription drugs, injections, DIY procedures or anything unsafe; you name ingredient classes, not brands. You never infer ethnicity.', u.locale, 'Hairstyle keys must come from the allowed list. Cite visible evidence. Be honest when something is not assessable from the photo.'),
-        prompt: `Create a grooming plan: face shape, hair type/texture/density/hairline, 3-6 hairstyle recommendations (with what to ask the barber), up to 3 styles to avoid, facial-hair options, eyebrow guidance, an AM/PM/weekly skincare routine with budget tiers, and cautions.\n${geo ? `MEASURED FACTS:\n${geometryFacts(geo)}` : 'No landmark measurements available.'}${quiz ? '\nThe user also answered a style quiz (preferences only).' : ''}`,
+        prompt: `Create a grooming plan: face shape, hair type/texture/density/hairline, 3-6 hairstyle recommendations (with what to ask the barber), up to 3 styles to avoid, facial-hair options, eyebrow guidance, an AM/PM/weekly skincare routine with budget tiers, and cautions.\n${geo ? `CLIENT-REPORTED MEASUREMENTS (from the user's browser, unverified; trust the image where they disagree):\n${clientGeometryFacts(geo)}` : 'No landmark measurements available.'}${quiz ? '\nThe user also answered a style quiz (preferences only).' : ''}`,
         images: [img], schema: GroomingAi, schemaName: 'grooming', locale: u.locale, samples: 1, temperature: 0.2,
       });
       job.progress(0.9, 'Applying safety rules');
